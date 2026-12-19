@@ -41,6 +41,11 @@ class ProfilePage extends StatelessWidget {
                             ],
                           ),
                         ),
+                        IconButton(
+                          icon: const Icon(Icons.edit_outlined),
+                          tooltip: l10n.isAr ? 'تعديل الملف الشخصي' : 'Edit Profile',
+                          onPressed: () => context.push('/edit-profile'),
+                        ),
                       ],
                     )
                   : Column(

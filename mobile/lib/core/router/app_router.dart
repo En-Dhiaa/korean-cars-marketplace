@@ -13,6 +13,7 @@ import '../../features/compare/presentation/pages/compare_page.dart';
 import '../../features/favorites/presentation/pages/favorites_page.dart';
 import '../../features/onboarding/presentation/pages/onboarding_page.dart';
 import '../../features/onboarding/presentation/pages/splash_page.dart';
+import '../../features/profile/presentation/pages/edit_profile_page.dart';
 import '../../features/profile/presentation/pages/info_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/requests/presentation/pages/my_requests_page.dart';
@@ -78,6 +79,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/info',
       builder: (_, state) => InfoPage(type: state.uri.queryParameters['type'] ?? 'about'),
+    ),
+    GoRoute(
+      path: '/edit-profile',
+      builder: (_, __) => const EditProfilePage(),
     ),
   ],
 );

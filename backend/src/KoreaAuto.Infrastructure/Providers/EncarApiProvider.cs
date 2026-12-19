@@ -509,6 +509,16 @@ public class EncarApiProvider : ICarDataProvider
                 if (prop.Value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
                     detail.RawSpecs[prop.Name] = prop.Value.ToString();
             }
+            if (el.TryGetProperty("warranty", out var w) && w.ValueKind == JsonValueKind.Object)
+                detail.RawSpecs["warranty"] = w.ToString();
+        }
+
+        if (el.TryGetProperty("liens", out var liens) && liens.ValueKind == JsonValueKind.Object)
+        {
+            var seizures = GetInt(liens, "seizures");
+            var pledges = GetInt(liens, "pledges");
+            if (seizures.HasValue) detail.RawSpecs["liens_seizures"] = seizures.Value;
+            if (pledges.HasValue) detail.RawSpecs["liens_pledges"] = pledges.Value;
         }
 
         // Root-level options[] array from live encar-api.com /car response: { code, name, nameDe, nameEn }

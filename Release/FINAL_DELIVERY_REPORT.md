@@ -1,56 +1,39 @@
 # Final Delivery Report — KoreaAuto | كوريا أوتو
 
-> **المستودع الخاص على GitHub:** `https://github.com/En-Dhiaa/korean-cars-marketplace`  
+> **المستودع الخاص على GitHub:** https://github.com/En-Dhiaa/korean-cars-marketplace  
 > **المسار المحلي الرئيسي:** `C:\Users\USER\Projects\korean-cars-marketplace`  
+> **مسار نسخة التسليم في مساحة العمل:** `C:\Users\USER\Downloads\ضياء\AI\ENcar\Release`  
 > **الفرع:** `feat/korean-cars-marketplace`  
-> **تاريخ التسليم:** 2026-12-19
+> **تاريخ التسليم المحدّث:** 2026-12-19
 
 ---
 
-## 1. ملخص ما تم بناؤه وتسليمه
+## 1. ملخص الإنجاز النهائي
 
-تم تنفيذ منصة **KoreaAuto | كوريا أوتو** لاستعراض السيارات الكورية المستعملة وطلب استيرادها إلى اليمن ببنية Clean Architecture كاملة عبر ثلاث طبقات:
-
-1. **الخادم الخلفي (`backend/` — ASP.NET Core 8 Web API)**
-   - Clean Architecture: `Domain`، `Application`، `Infrastructure`، `Api`، `Tests`.
-   - قاعدة بيانات EF Core جاهزة لـ **PostgreSQL / Supabase** و**SQLite** (تشمل `Users`, `Favorites`, `SearchHistory`, `CarRequests`, `ChatConversations`, `ChatMessages`, `CarCurations`, `ApiCacheEntries`, `ProviderQuotaLogs`, `AppSettings`, `AuditLogs`, `CarViewEvents`).
-   - طبقة مزود بيانات مستقلة `ICarDataProvider` قابلة للتبديل دون تعديل التطبيق:
-     - `EncarApiProvider` (`https://api.encar-api.com/api`) — **مُفعّل ومختبر ببيانات حية**.
-     - `EncarDataProvider` (`https://api.encardata.com/v1`) — مزود احتياطي مدمج.
-   - تخزين مؤقت (10 دقائق متوافقة مع سياسة `encar-api.com`)، تتبع الحصة اليومية (`X-RateLimit-Remaining`)، ومعالجة `404 SOLD_OR_REMOVED` و`429` و`503`.
-   - مصادقة JWT + صلاحيات `Customer`/`Staff`/`Admin` + Rate Limiting + SignalR `ChatHub` + رفع صور المحادثات + ترويسات أمان HTTP.
-   - **اختبارات:** `8/8` xUnit + اختبار HTTP حي كامل (`95/100` متبقية من الحصة اليومية).
-
-2. **تطبيق Android (`mobile/` — Flutter 3.50.1 / Dart 3.14.0)**
-   - Clean Architecture + `BLoC/Cubit`, `GetIt`, `Equatable`, `Dio`, `GoRouter`, `Cached Network Image`, `Secure Storage`, `SignalR`, `PhotoView`, `Shimmer`, خط `Cairo`.
-   - العربية RTL افتراضياً + الإنجليزية LTR + الوضع الليلي والنهاري.
-   - جميع الشاشات المطلوبة: Splash، Onboarding، Authentication (دخول/تسجيل/نسيت كلمة المرور)، Home، Cars Listing مع Infinite Scroll، Advanced Search & Filters (14 فلتراً + 6 فرز)، Car Details (معرض صور مع تكبير، مواصفات، تقرير الفحص والتاريخ، رابط الإعلان الأصلي، واتساب ديناميكي، طلب استيراد، محادثة)، Favorites، Compare، My Requests (6 حالات)، Chat Room، Profile & Settings.
-   - **اختبارات:** `6/6` Unit & Widget Tests + `0` أخطاء تحليل.
-   - **ملف الإصدار:** `Release/app-release.apk` (`59.96 MB`, SHA-256: `F780F9AF1DFB1A96E303A8A8D7EF14031A0017130AACDB10E1A12788F90E337D`).
-
-3. **لوحة التحكم الإدارية (`admin/` — Next.js 14 Responsive)**
-   - العربية RTL والإنجليزية LTR + الوضع الليلي والنهاري.
-   - الصفحات: تسجيل الدخول، لوحة الإحصائيات والرسوم البيانية، إدارة وتنسيق السيارات (مميزة/مقترحة/مخفية)، إدارة الطلبات وعروض الأسعار، إدارة المستخدمين والصلاحيات، المحادثات الفورية SignalR وتوزيع الموظفين، إعدادات التطبيق (واتساب، العملات، أسعار الصرف، مزود API، اختبار الاتصال، مسح الكاش، السياسات).
-   - **البناء:** `npm.cmd run build` ناجح بالكامل (`8/8` مسارات).
+| المكون | الحالة | الدليل الفعلي |
+|---|---|---|
+| **1. أبحاث ENCAR والمفتاح المجاني** | ✅ مكتمل ومُختبَر | `API_RESEARCH_REPORT.md` — `encar-api.com` (`210,339` إعلان حي، مفتاح مقنّع `avg_free_••••4vC` محلياً فقط، ينتهي `2027-01-18`، المتبقي `95/100`) |
+| **2. الخادم الخلفي (ASP.NET Core 8 Clean Architecture)** | ✅ مكتمل ومُختبَر | **`13/13` xUnit** + **Live SignalR WebSocket (عميلان)** + **فحص Magic Bytes لرفع الصور** + **`fromCache: true`** + **RBAC `403`** + دعم **PostgreSQL/Supabase & SQLite** |
+| **3. تطبيق Android (Flutter 3.50.1 / BLoC / Clean Architecture)** | ✅ مكتمل ومُختبَر ومبني APK | **`0` أخطاء / `0` تحذيرات** + **`10/10` اختبارات (RTL 1.3x على 360px)** + أيقونات PNG بجميع المقاسات + شاشات **EditProfile / ChangePassword / ResetPassword / SearchHistory / Seats Filter** + **`app-release.apk` (`60.09 MB`)** |
+| **4. لوحة الإدارة (Next.js 14 Responsive RTL/LTR)** | ✅ مكتملة ومُختبَرة HTTP | **`npm.cmd run build` ناجح** + **7/7 مسارات ترجع `HTTP 200`** + رفع صور بالمحادثات + بحث وفلترة الطلبات + سجل التدقيق Audit Logs |
+| **5. الأمان وGitHub** | ✅ نظيف ومُتحقق | `0` أسرار في المستودع أو في APK — مستودع `PRIVATE` على حساب `En-Dhiaa` |
 
 ---
 
-## 2. ملفات التسليم في `Release/`
-- `Release/app-release.apk` (`62,873,447` بايت)
-- `Release/app-release.apk.sha256`
+## 2. ملفات التسليم النهائية (`Release/`)
+- `app-release.apk` (`63,008,247` بايت — `60.09 MB`)
+- `app-release.apk.sha256` (`A7E052E7741916943080A7EBFB4335BA11B8C3BF23247B34BB39F142D008BE2D`)
 - `API_RESEARCH_REPORT.md`
 - `APK_BUILD_REPORT.md`
 - `FINAL_QA_REPORT.md`
 - `FINAL_DELIVERY_REPORT.md`
 - `README.md`
 
-(ملاحظة: ملف `app-release.apk` مستثنى من Git عبر `.gitignore` للحفاظ على خفة المستودع، بينما تتوفر بصمته والتقارير في المستودع والملف محلياً في مجلد `Release/`.)
-
 ---
 
-## 3. نقاط الشفافية والخطوات المتبقية للإطلاق الإنتاجي
-1. **مفتاح `encar-api.com` المجاني:** مُفعّل محلياً ومُختبر وينتهي في **`2027-01-18`** — راسل المزود لتجديده قبل الانتهاء أو الترقية بموافقتك.
-2. **التثبيت الفعلي على Android:** لم يتوفر جهاز حقيقي متصل أو محاكي AVD في هذه البيئة (`adb devices` فارغ).
-3. **التوقيع النهائي للمتجر:** APK الحالي موقّع بـ `debug`؛ أضف `mobile/android/key.properties` لإصدار المتجر.
-4. **النشر السحابي:** انشر الخادم الخلفي بـ HTTPS وقاعدة بيانات PostgreSQL (لم يُعدَّل أي من مشروعي Supabase الموجودين على حسابك).
-5. **FCM وSMTP:** يتطلبان إعداد حساب Firebase وخادم بريد SMTP لتفعيل إشعارات الدفع بالخلفية ورسائل إعادة تعيين كلمة المرور.
+## 3. ما يتطلب تدخلك أو قرارك قبل الإطلاق التجاري العام
+1. **تثبيت APK على هاتف Android حقيقي** (أو توصيل جهاز لتثبيته واختباره عبر `adb install -r Release\app-release.apk`).
+2. **نشر `KoreaAuto.Api` خلف HTTPS** مع قاعدة بيانات PostgreSQL خارجية (ثم ضبط الرابط داخل التطبيق أو عبر `--dart-define=API_BASE_URL=https://...`).
+3. **إنشاء Upload Keystore** (`mobile/android/key.properties`) لتوقيع المتجر بدلاً من `debug`.
+4. **ربط Firebase (FCM) وخادم SMTP** لتفعيل إشعارات الدفع بالخلفية ورسائل إعادة تعيين كلمة المرور.
+5. **تجديد مفتاح `encar-api.com`** قبل `2027-01-18`.

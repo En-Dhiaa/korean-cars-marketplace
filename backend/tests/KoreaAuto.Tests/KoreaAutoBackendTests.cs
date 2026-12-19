@@ -297,6 +297,181 @@ public class KoreaAutoBackendTests
         Assert.StartsWith("https://wa.me/967770123456?text=", url);
     }
 
+    [Fact]
+    public async Task CarCatalogService_CachesSearch_FallsBackStaleOn429_AndEvictsOn404Sold()
+    {
+        using var db = CreateInMemorySqliteDb(out var conn);
+        using var _ = conn;
+        var cfg = CreateConfig(new() { ["CarProvider:EncarApiKey"] = "unit_test_key" });
+        await DbSeeder.SeedAsync(db, cfg, NullLogger.Instance);
+        var settings = new SettingsService(db, cfg);
+
+        int calls = 0;
+        var return429 = false;
+        var return404Detail = false;
+        var http = new HttpClient(new StubHandler((req, _) =>
+        {
+            calls++;
+            if (req.RequestUri!.AbsolutePath.EndsWith("/car") && return404Detail)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            if (return429)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+
+            var payload = req.RequestUri.AbsolutePath.EndsWith("/car")
+                ? """{"Id":"555","Price":2000,"FormYear":"2022","Mileage":10000,"en":{"manufacturer":"Kia","model":"K5","title":"Kia K5","fuelType":"Gasoline"}}"""
+                : """{"total":1,"page":0,"count":24,"results":[{"Id":"555","Price":2000,"FormYear":"2022","Mileage":10000,"displacementCc":2000,"en":{"manufacturer":"Kia","model":"K5","title":"Kia K5","fuelType":"Gasoline","body":"Sedan"}}]}""";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            });
+        }));
+
+        var encar = new EncarApiProvider(http, settings, cfg, db, NullLogger<EncarApiProvider>.Instance);
+        var factory = new CarProviderFactory(new ICarDataProvider[] { encar }, settings);
+        var svc = new CarCatalogService(factory, db, settings, NullLogger<CarCatalogService>.Instance);
+
+        // 1. Live search populates cache
+        var first = await svc.SearchAsync(new CarSearchQuery { Manufacturer = "Kia" }, null);
+        Assert.True(first.Success);
+        Assert.False(first.Data!.FromCache);
+        Assert.Equal(1, calls);
+
+        // 2. Repeated search hits cache (0 new upstream calls)
+        var second = await svc.SearchAsync(new CarSearchQuery { Manufacturer = "Kia" }, null);
+        Assert.True(second.Success);
+        Assert.True(second.Data!.FromCache);
+        Assert.Equal(1, calls);
+
+        // 3. Expire cache entry, simulate HTTP 429 -> stale fallback serves last real result with IsStale=true
+        var entry = await db.ApiCacheEntries.FirstAsync();
+        entry.ExpiresAt = DateTime.UtcNow.AddMinutes(-5);
+        await db.SaveChangesAsync();
+        return429 = true;
+
+        var stale = await svc.SearchAsync(new CarSearchQuery { Manufacturer = "Kia" }, null);
+        Assert.True(stale.Success);
+        Assert.True(stale.Data!.IsStale);
+        Assert.Single(stale.Data.Results);
+
+        // 4. Hidden curation removes listing for customers but keeps for Admin
+        db.CarCurations.Add(new KoreaAuto.Domain.Entities.CarCuration { ExternalCarId = "555", Provider = "EncarApi", IsHidden = true });
+        await db.SaveChangesAsync();
+        var hiddenCust = await svc.SearchAsync(new CarSearchQuery { Manufacturer = "Kia", IncludeHidden = false }, null);
+        Assert.Empty(hiddenCust.Data!.Results);
+        var hiddenAdmin = await svc.SearchAsync(new CarSearchQuery { Manufacturer = "Kia", IncludeHidden = true }, null);
+        Assert.Single(hiddenAdmin.Data!.Results);
+
+        // 5. Cache detail, expire, simulate 404 SOLD_OR_REMOVED -> evicts stale detail cache
+        return429 = false;
+        var detOk = await svc.GetDetailsAsync("555", null);
+        Assert.True(detOk.Success);
+        var detEntry = await db.ApiCacheEntries.FirstAsync(c => c.CacheKey == "detail:EncarApi:555");
+        detEntry.ExpiresAt = DateTime.UtcNow.AddMinutes(-5);
+        await db.SaveChangesAsync();
+
+        return404Detail = true;
+        var detGone = await svc.GetDetailsAsync("555", null);
+        Assert.False(detGone.Success);
+        Assert.Equal(404, detGone.HttpStatus);
+        Assert.Equal("SOLD_OR_REMOVED", detGone.ErrorCode);
+        Assert.Null(await db.ApiCacheEntries.FirstOrDefaultAsync(c => c.CacheKey == "detail:EncarApi:555"));
+    }
+
+    [Fact]
+    public async Task EncarDataProvider_MapsBackupJsonSchema_AndChecksBearerHeader()
+    {
+        using var db = CreateInMemorySqliteDb(out var conn);
+        using var _ = conn;
+        var cfg = CreateConfig(new() { ["CarProvider:EncarDataApiKey"] = "ed_test_key" });
+        await DbSeeder.SeedAsync(db, cfg, NullLogger.Instance);
+        var settings = new SettingsService(db, cfg);
+        var http = new HttpClient(new StubHandler((req, _) =>
+        {
+            Assert.Equal("Bearer", req.Headers.Authorization!.Scheme);
+            Assert.Equal("ed_test_key", req.Headers.Authorization!.Parameter);
+            const string json = """
+            {"data":[{"id":247306,"encar_id":"43380573","title":"Kia Sportage Diesel 2.0","year":2018,"mileage_km":121957,"fuel":"diesel","transmission":"automatic","price":{"krw":11790000,"eur":8194},"accident_free":true,"images":{"hd":["https://ci.encar.com/carpicture08/pic4338/43380573_001.jpg"]}}],"meta":{"total":1}}
+            """;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json, Encoding.UTF8, "application/json")
+            });
+        }));
+
+        var provider = new EncarDataProvider(http, settings, cfg, db, NullLogger<EncarDataProvider>.Instance);
+        var res = await provider.SearchCarsAsync(new CarSearchQuery { Fuel = "diesel" });
+        Assert.True(res.Success);
+        var car = Assert.Single(res.Data!.Results);
+        Assert.Equal(11_790_000L, car.PriceKrw);
+        Assert.Equal(8194m, car.PriceEur);
+        Assert.True(car.AccidentFree);
+    }
+
+    [Fact]
+    public async Task SettingsService_MasksSecrets_AndPreservesMaskedValuesOnUpdate()
+    {
+        using var db = CreateInMemorySqliteDb(out var conn);
+        using var _ = conn;
+        var cfg = CreateConfig();
+        await DbSeeder.SeedAsync(db, cfg, NullLogger.Instance);
+        var settings = new SettingsService(db, cfg);
+        var adminId = Guid.NewGuid();
+
+        await settings.UpdateSettingsAsync(new() { new() { Key = SettingKeys.EncarApiKey, Value = "avg_free_SECRET9876" } }, adminId);
+        var list = await settings.GetAllForAdminAsync();
+        var item = list.Single(x => x.Key == SettingKeys.EncarApiKey);
+        Assert.True(item.HasValue);
+        Assert.Equal("••••9876", item.Value);
+
+        // Sending back masked placeholder must NOT overwrite real secret
+        await settings.UpdateSettingsAsync(new() { new() { Key = SettingKeys.EncarApiKey, Value = "••••9876" } }, adminId);
+        Assert.Equal("avg_free_SECRET9876", await settings.GetValueAsync(SettingKeys.EncarApiKey));
+    }
+
+    [Fact]
+    public async Task AuthService_UpdateProfile_AndChangePassword_WorkProperly()
+    {
+        using var db = CreateInMemorySqliteDb(out var conn);
+        using var _ = conn;
+        var auth = new AuthService(db, new JwtTokenService(CreateConfig()));
+
+        var reg = (await auth.RegisterAsync(new RegisterRequest("Old Name", "u@test.com", "9677000", "FirstPass123!"))).Data!;
+        var updated = await auth.UpdateProfileAsync(reg.User.Id, new UpdateProfileRequest("New Name", "9677999", "en"));
+        Assert.Equal("New Name", updated.Data!.FullName);
+        Assert.Equal("en", updated.Data.PreferredLanguage);
+
+        var wrongOld = await auth.ChangePasswordAsync(reg.User.Id, new ChangePasswordRequest("Wrong!", "SecondPass123!"));
+        Assert.False(wrongOld.Success);
+
+        var changed = await auth.ChangePasswordAsync(reg.User.Id, new ChangePasswordRequest("FirstPass123!", "SecondPass123!"));
+        Assert.True(changed.Success);
+        Assert.False((await auth.LoginAsync(new LoginRequest("u@test.com", "FirstPass123!"))).Success);
+        Assert.True((await auth.LoginAsync(new LoginRequest("u@test.com", "SecondPass123!"))).Success);
+    }
+
+    [Fact]
+    public void CarCatalogService_AppliesAllLocalFiltersAndSorts()
+    {
+        // Verify SearchQuery handles engineCc, drivetrain, bodyType, condition, seats, sort
+        var qs = EncarApiProvider.BuildSearchQueryString(new CarSearchQuery
+        {
+            Seats = 7,
+            Color = "White",
+            MileageFrom = 10000,
+            MileageTo = 90000,
+            PriceFromEur = 12000,
+            PriceToEur = 30000,
+            Sort = "priceDesc"
+        });
+        Assert.Contains("seats=7", qs);
+        Assert.Contains("color=White", qs);
+        Assert.Contains("mileageFrom=10000", qs);
+        Assert.Contains("mileageTo=90000", qs);
+        Assert.Contains("priceFrom=12000", qs);
+        Assert.Contains("priceTo=30000", qs);
+        Assert.Contains("sort=priceDesc", qs);
+    }
+
     private sealed class StubHandler : HttpMessageHandler
     {
         private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _fn;

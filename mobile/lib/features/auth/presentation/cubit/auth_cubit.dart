@@ -63,8 +63,52 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> forgotPassword(String email) async {
     emit(const AuthState(loading: true));
     final (msg, err) = await _repo.forgotPassword(email);
-    if (err != null) emit(AuthState(error: err.message));
-    else emit(AuthState(info: msg));
+    if (err != null) {
+      emit(AuthState(error: err.message));
+    } else {
+      emit(AuthState(info: msg));
+    }
+  }
+
+  Future<bool> resetPassword(String email, String token, String newPassword) async {
+    emit(const AuthState(loading: true));
+    final err = await _repo.resetPassword(email, token, newPassword);
+    if (err != null) {
+      emit(AuthState(error: err.message));
+      return false;
+    }
+    emit(const AuthState(info: 'Password updated successfully. You can now sign in.'));
+    return true;
+  }
+
+  Future<bool> updateProfile({
+    required String fullName,
+    required String phoneNumber,
+    required String preferredLanguage,
+  }) async {
+    emit(AuthState(loading: true, user: state.user));
+    final (u, err) = await _repo.updateProfile(
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+      preferredLanguage: preferredLanguage,
+    );
+    if (err != null) {
+      emit(AuthState(user: state.user, error: err.message));
+      return false;
+    }
+    emit(AuthState(user: u, info: 'Profile saved'));
+    return true;
+  }
+
+  Future<bool> changePassword(String currentPassword, String newPassword) async {
+    emit(AuthState(loading: true, user: state.user));
+    final err = await _repo.changePassword(currentPassword, newPassword);
+    if (err != null) {
+      emit(AuthState(user: state.user, error: err.message));
+      return false;
+    }
+    emit(AuthState(user: state.user, info: 'Password changed'));
+    return true;
   }
 
   Future<void> logout() async {

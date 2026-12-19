@@ -162,6 +162,7 @@ class CarDetail extends CarSummary {
   final String? whatsAppMessage;
   final String? whatsAppUrl;
   final String dataSourceAttribution;
+  final Map<String, String> rawSpecs;
 
   const CarDetail({
     required super.id,
@@ -205,10 +206,17 @@ class CarDetail extends CarSummary {
     this.whatsAppMessage,
     this.whatsAppUrl,
     this.dataSourceAttribution = '',
+    this.rawSpecs = const {},
   });
 
   factory CarDetail.fromJson(Map<String, dynamic> j) {
     final s = CarSummary.fromJson(j);
+    final specs = <String, String>{};
+    if (j['rawSpecs'] is Map) {
+      (j['rawSpecs'] as Map).forEach((k, v) {
+        if (v != null) specs[k.toString()] = v.toString();
+      });
+    }
     return CarDetail(
       id: s.id,
       provider: s.provider,
@@ -251,6 +259,7 @@ class CarDetail extends CarSummary {
       whatsAppMessage: j['whatsAppMessage']?.toString(),
       whatsAppUrl: j['whatsAppUrl']?.toString(),
       dataSourceAttribution: (j['dataSourceAttribution'] ?? '').toString(),
+      rawSpecs: specs,
     );
   }
 }
@@ -344,6 +353,7 @@ class CarFilter extends Equatable {
   final String? color;
   final String? drivetrain;
   final String? condition;
+  final int? seats;
   final String sort; // newest | oldest | priceAsc | priceDesc | mileageAsc | yearDesc | yearAsc
 
   const CarFilter({
@@ -364,6 +374,7 @@ class CarFilter extends Equatable {
     this.color,
     this.drivetrain,
     this.condition,
+    this.seats,
     this.sort = 'newest',
   });
 
@@ -385,6 +396,7 @@ class CarFilter extends Equatable {
     String? color,
     String? drivetrain,
     String? condition,
+    int? seats,
     String? sort,
   }) =>
       CarFilter(
@@ -405,6 +417,7 @@ class CarFilter extends Equatable {
         color: color ?? this.color,
         drivetrain: drivetrain ?? this.drivetrain,
         condition: condition ?? this.condition,
+        seats: seats ?? this.seats,
         sort: sort ?? this.sort,
       );
 
@@ -430,6 +443,7 @@ class CarFilter extends Equatable {
     add('color', color);
     add('drivetrain', drivetrain);
     add('condition', condition);
+    add('seats', seats);
     return map;
   }
 
@@ -437,6 +451,6 @@ class CarFilter extends Equatable {
   List<Object?> get props => [
         q, manufacturer, model, yearFrom, yearTo, priceFromEur, priceToEur,
         mileageFrom, mileageTo, fuel, transmission, bodyType, engineCcFrom, engineCcTo,
-        color, drivetrain, condition, sort,
+        color, drivetrain, condition, seats, sort,
       ];
 }

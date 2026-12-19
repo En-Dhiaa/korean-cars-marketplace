@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
-import { Send, CheckCheck, UserCheck } from 'lucide-react';
+import { Send, CheckCheck, UserCheck, ImagePlus } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { useApp } from '@/components/AppContext';
 import { API_BASE, apiFetch, getToken } from '@/lib/api';
@@ -22,6 +22,8 @@ export default function ChatAdminPage() {
   const [active, setActive] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const hubRef = useRef<signalR.HubConnection | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -90,6 +92,30 @@ export default function ChatAdminPage() {
       body: JSON.stringify({ staffId: staffId || null })
     });
     loadConversations();
+  };
+
+  const uploadAndSendImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !active) return;
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const up = await apiFetch<{ url: string }>('/api/chat/upload-image', { method: 'POST', body: form });
+      if (up.success && up.data?.url) {
+        const res = await apiFetch<ChatMessage>('/api/chat/messages', {
+          method: 'POST',
+          body: JSON.stringify({ conversationId: active.id, content: '', messageType: 1, imageUrl: up.data.url })
+        });
+        if (res.success && res.data) {
+          setMessages((prev) => (prev.some((m) => m.id === res.data!.id) ? prev : [...prev, res.data!]));
+          bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
 
   return (
@@ -168,7 +194,17 @@ export default function ChatAdminPage() {
                   <div ref={bottomRef} />
                 </div>
 
-                <form onSubmit={sendMessage} className="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+                <form onSubmit={sendMessage} className="p-3 border-t border-slate-200 dark:border-slate-800 flex gap-2 items-center">
+                  <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadAndSendImage} />
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => fileRef.current?.click()}
+                    title={lang === 'ar' ? 'إرسال صورة' : 'Send image'}
+                    className="p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    <ImagePlus className="h-4 w-4" />
+                  </button>
                   <input
                     value={text}
                     onChange={(e) => setText(e.target.value)}

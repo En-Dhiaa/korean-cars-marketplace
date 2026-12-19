@@ -67,4 +67,25 @@ class CarsRepository {
       return (null, _api.mapError(e));
     }
   }
+
+  Future<List<String>> getSearchHistory() async {
+    try {
+      final res = await _api.dio.get('/api/search-history');
+      final list = (res.data['data'] as List? ?? const []);
+      return list
+          .map((e) => (e as Map)['queryText']?.toString() ?? '')
+          .where((q) => q.trim().isNotEmpty)
+          .toSet()
+          .take(10)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> clearSearchHistory() async {
+    try {
+      await _api.dio.delete('/api/search-history');
+    } catch (_) {}
+  }
 }

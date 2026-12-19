@@ -118,8 +118,14 @@ class _HomePageState extends State<HomePage> {
                   return EmptyStateView(
                     icon: Icons.cloud_off_rounded,
                     title: state.failure!.message,
-                    actionLabel: l10n.retry,
-                    onAction: () => context.read<HomeCubit>().load(settings.locale.languageCode),
+                    actionLabel: state.failure!.isNetworkError ? l10n.serverUrl : l10n.retry,
+                    onAction: () {
+                      if (state.failure!.isNetworkError) {
+                        context.go('/profile');
+                      } else {
+                        context.read<HomeCubit>().load(settings.locale.languageCode);
+                      }
+                    },
                   );
                 }
 
@@ -228,7 +234,7 @@ class _HomePageState extends State<HomePage> {
       children: [
         _sectionHeader(title, () => context.go('/cars')),
         SizedBox(
-          height: 325,
+          height: 365,
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             scrollDirection: Axis.horizontal,

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:photo_view/photo_view.dart';
@@ -92,7 +93,12 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                                   onPageChanged: (i) => setState(() => _photoIndex = i),
                                   itemBuilder: (_, i) => GestureDetector(
                                     onTap: () => _openGallery(context, photos, i),
-                                    child: CachedNetworkImage(imageUrl: photos[i], fit: BoxFit.cover),
+                                    child: CachedNetworkImage(
+                                      imageUrl: photos[i],
+                                      fit: BoxFit.cover,
+                                      memCacheWidth: 1200,
+                                      maxWidthDiskCache: 1600,
+                                    ),
                                   ),
                                 ),
                                 PositionedDirectional(
@@ -186,6 +192,8 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                               if (car.drivetrain != null) _specTile(l10n.drivetrain, car.drivetrain!),
                               if (car.bodyType != null) _specTile(l10n.bodyType, car.bodyType!),
                               if (car.seats != null) _specTile(l10n.seats, '${car.seats}'),
+                              if (car.interiorColor != null) _specTile(l10n.isAr ? 'اللون الداخلي' : 'Interior', car.interiorColor!),
+                              if (car.vin != null && car.vin!.isNotEmpty) _specTile('VIN', car.vin!),
                               if (car.region != null) _specTile(l10n.region, car.region!),
                               if (car.badge != null) _specTile(l10n.isAr ? 'الفئة' : 'Trim', car.badge!),
                             ],
@@ -239,7 +247,10 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                           if (car.lastUpdatedAt != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
-                              child: Text('${l10n.isAr ? "آخر تحديث:" : "Updated:"} ${car.lastUpdatedAt}', style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+                              child: Text(
+                                '${l10n.isAr ? "آخر تحديث:" : "Updated:"} ${car.lastUpdatedAt!.replaceFirst('T', ' ').split('.').first}',
+                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                              ),
                             ),
                         ],
                       ),
@@ -332,9 +343,16 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
     final l10n = AppL10n.of(context);
     final url = car.whatsAppUrl;
     if (url == null || url.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.isAr ? 'لم يتم ضبط رقم واتساب الإدارة في لوحة التحكم بعد.' : 'Admin WhatsApp number is not configured yet.')),
-      );
+      if (car.whatsAppMessage != null && car.whatsAppMessage!.isNotEmpty) {
+        await Clipboard.setData(ClipboardData(text: car.whatsAppMessage!));
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.isAr
+              ? 'لم يُضبط رقم واتساب الإدارة بعد — تم نسخ نص الاستفسار إلى الحافظة.'
+              : 'Admin WhatsApp number not set yet — inquiry text copied to clipboard.')),
+        );
+      }
       return;
     }
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

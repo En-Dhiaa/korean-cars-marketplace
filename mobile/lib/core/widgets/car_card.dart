@@ -55,6 +55,8 @@ class CarCard extends StatelessWidget {
                       CachedNetworkImage(
                         imageUrl: car.thumbnailUrl!,
                         fit: BoxFit.cover,
+                        memCacheWidth: 720,
+                        maxWidthDiskCache: 1000,
                         placeholder: (_, __) => Container(
                           color: Colors.grey.shade200,
                           child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -76,6 +78,22 @@ class CarCard extends StatelessWidget {
                           child: const Text(
                             '★',
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0B132B)),
+                          ),
+                        ),
+                      ),
+                    if (car.accidentFree == true)
+                      PositionedDirectional(
+                        bottom: 10,
+                        end: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF059669),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            '✓ CLEAN',
+                            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
                           ),
                         ),
                       ),

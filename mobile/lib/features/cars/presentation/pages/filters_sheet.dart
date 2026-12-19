@@ -19,6 +19,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
   static const _drives = ['FWD', 'RWD', 'AWD', '4WD'];
 
   String? _brand, _fuel, _transmission, _bodyType, _color, _drivetrain, _condition;
+  int? _seats;
   String _sort = 'newest';
   late final TextEditingController _model = TextEditingController(text: widget.initial.model ?? '');
   late final TextEditingController _yearFrom = TextEditingController(text: widget.initial.yearFrom?.toString() ?? '');
@@ -39,6 +40,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
     _color = widget.initial.color;
     _drivetrain = widget.initial.drivetrain;
     _condition = widget.initial.condition;
+    _seats = widget.initial.seats;
     _sort = widget.initial.sort;
   }
 
@@ -127,6 +129,20 @@ class _FiltersSheetState extends State<FiltersSheet> {
                 const SizedBox(height: 12),
                 _simpleDropdown(l10n.drivetrain, _drivetrain, _drives, (v) => setState(() => _drivetrain = v)),
                 const SizedBox(height: 12),
+                DropdownButtonFormField<int?>(
+                  initialValue: _seats,
+                  decoration: InputDecoration(labelText: l10n.seats),
+                  items: const [
+                    DropdownMenuItem<int?>(value: null, child: Text('—')),
+                    DropdownMenuItem<int?>(value: 2, child: Text('2')),
+                    DropdownMenuItem<int?>(value: 5, child: Text('5')),
+                    DropdownMenuItem<int?>(value: 7, child: Text('7')),
+                    DropdownMenuItem<int?>(value: 9, child: Text('9')),
+                    DropdownMenuItem<int?>(value: 10, child: Text('10+')),
+                  ],
+                  onChanged: (v) => setState(() => _seats = v),
+                ),
+                const SizedBox(height: 12),
                 SwitchListTile(
                   title: Text(l10n.isAr ? 'بدون حوادث فقط (إن توفر في التقرير)' : 'Accident-free only (when available)'),
                   value: _condition == 'accident_free',
@@ -160,6 +176,7 @@ class _FiltersSheetState extends State<FiltersSheet> {
                       color: _color,
                       drivetrain: _drivetrain,
                       condition: _condition,
+                      seats: _seats,
                       sort: _sort,
                     ),
                   );

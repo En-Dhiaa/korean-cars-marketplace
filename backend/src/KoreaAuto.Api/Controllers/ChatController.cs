@@ -90,6 +90,15 @@ public class ChatController : BaseApiController
         if (!AllowedImageTypes.Contains(ext))
             return BadRequest(new { success = false, errorCode = "INVALID_FILE_TYPE", message = "Only jpg, jpeg, png, and webp images are allowed." });
 
+        // Validate real image magic bytes (prevent disguised non-image uploads)
+        var header = new byte[12];
+        await using (var peek = file.OpenReadStream())
+        {
+            var read = await peek.ReadAsync(header.AsMemory(0, header.Length), ct);
+            if (!HasValidImageSignature(header, read))
+                return BadRequest(new { success = false, errorCode = "INVALID_IMAGE_CONTENT", message = "Uploaded file content does not match a valid image signature." });
+        }
+
         var webRoot = string.IsNullOrWhiteSpace(_env.WebRootPath)
             ? Path.Combine(_env.ContentRootPath, "wwwroot")
             : _env.WebRootPath;
@@ -105,5 +114,14 @@ public class ChatController : BaseApiController
 
         var url = $"{Request.Scheme}://{Request.Host}/uploads/chat/{fileName}";
         return Ok(ApiResult<object>.Ok(new { url }));
+    }
+
+    private static bool HasValidImageSignature(byte[] h, int len)
+    {
+        if (len >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
+        if (len >= 8 && h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47) return true; // PNG
+        if (len >= 12 && h[0] == 0x52 && h[1] == 0x49 && h[2] == 0x46 && h[3] == 0x46 &&
+            h[8] == 0x57 && h[9] == 0x45 && h[10] == 0x42 && h[11] == 0x50) return true; // WEBP
+        return false;
     }
 }

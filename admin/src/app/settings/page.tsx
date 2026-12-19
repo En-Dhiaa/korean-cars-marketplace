@@ -7,17 +7,28 @@ import { useApp } from '@/components/AppContext';
 import { apiFetch } from '@/lib/api';
 import { AppSetting, ProviderStatus } from '@/lib/types';
 
+interface AuditLogItem {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId?: string;
+  details?: string;
+  createdAt: string;
+}
+
 export default function SettingsPage() {
   const { lang, t } = useApp();
   const [settings, setSettings] = useState<AppSetting[]>([]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<ProviderStatus | null>(null);
+  const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [sr, pr] = await Promise.all([
+    const [sr, pr, lr] = await Promise.all([
       apiFetch<AppSetting[]>('/api/admin/settings'),
-      apiFetch<ProviderStatus>('/api/admin/provider/status')
+      apiFetch<ProviderStatus>('/api/admin/provider/status'),
+      apiFetch<AuditLogItem[]>('/api/admin/audit-logs?take=20')
     ]);
     if (sr.success && sr.data) {
       setSettings(sr.data);
@@ -26,6 +37,7 @@ export default function SettingsPage() {
       setDraft(map);
     }
     if (pr.success && pr.data) setStatus(pr.data);
+    if (lr.success && lr.data) setLogs(lr.data);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -146,6 +158,38 @@ export default function SettingsPage() {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 font-bold text-sm">
+            {lang === 'ar' ? 'سجل التدقيق الأخير (Audit Logs)' : 'Recent Audit Logs'}
+          </div>
+          {logs.length === 0 ? (
+            <div className="p-6 text-sm text-slate-400">{t.noData}</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500">
+                  <tr>
+                    <th className="p-3 text-start">{lang === 'ar' ? 'الوقت' : 'Time'}</th>
+                    <th className="p-3 text-start">{lang === 'ar' ? 'الإجراء' : 'Action'}</th>
+                    <th className="p-3 text-start">{lang === 'ar' ? 'الكيان' : 'Entity'}</th>
+                    <th className="p-3 text-start">{lang === 'ar' ? 'التفاصيل' : 'Details'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {logs.map((l) => (
+                    <tr key={l.id}>
+                      <td className="p-3 font-mono whitespace-nowrap">{new Date(l.createdAt).toLocaleString()}</td>
+                      <td className="p-3 font-bold">{l.action}</td>
+                      <td className="p-3">{l.entityType} {l.entityId ? `#${l.entityId.slice(0, 8)}` : ''}</td>
+                      <td className="p-3 text-slate-500">{l.details || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </AdminShell>

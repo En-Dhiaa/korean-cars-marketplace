@@ -1,7 +1,7 @@
 # APK Build Report — KoreaAuto | كوريا أوتو
 
-> **تاريخ البناء:** 2026-12-19  
-> **الحالة:** ✅ **نجح بناء Release APK بالكامل (Exit Code 0)**
+> **تاريخ إعادة البناء النهائي:** 2026-12-19  
+> **الحالة:** ✅ **نجح بناء Release APK بالكامل (Exit Code 0 — الإصدار المحدّث بعد جولة التدقيق الكاملة)**
 
 ---
 
@@ -14,40 +14,37 @@
 | الإصدار | `1.0.0` (`versionCode = 1`) |
 | `minSdk` / `targetSdk` | `23` / `flutter.targetSdkVersion` (Android SDK 36.0.0) |
 | الملف الناتج | `Release/app-release.apk` |
-| الحجم | `62,873,447` بايت (`59.96 MB`) |
-| بصمة SHA-256 | `F780F9AF1DFB1A96E303A8A8D7EF14031A0017130AACDB10E1A12788F90E337D` |
-| رمز الخادم الافتراضي | `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (قابل للتغيير من داخل التطبيق: **حسابي ← رابط الخادم API**) |
+| الحجم | `63,008,247` بايت (`60.09 MB`) |
+| بصمة SHA-256 | `A7E052E7741916943080A7EBFB4335BA11B8C3BF23247B34BB39F142D008BE2D` |
+| رمز الخادم الافتراضي | `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (قابل للتغيير من داخل التطبيق: **حسابي ← رابط الخادم API**، أو مباشرة من زر استرداد خطأ الاتصال) |
 | Flutter / Dart | Flutter `3.50.1` / Dart `3.14.0` |
 | Gradle / JDK | `gradle-9.5.0-bin` / OpenJDK `21.0.13.1` |
-| تقليص الخطوط (Tree-shaking) | `MaterialIcons`: انخفض بنسبة `99.4%` (`1,645,184` → `9,968` bytes)؛ `CupertinoIcons`: انخفض بنسبة `99.7%` |
+| تقليص الخطوط (Tree-shaking) | `MaterialIcons`: انخفض بنسبة `99.3%` (`1,645,184` → `10,764` bytes)؛ `CupertinoIcons`: انخفض بنسبة `99.7%` |
 | فحص الأمان داخل APK | ✅ **نظيف (0 مفاتيح API مضمّنة)** |
 
 ---
 
-## 2. الأيقونة وشاشة البداية والأذونات
+## 2. التحسينات المضافة في هذا البناء المحدّث
 
-- **الأيقونة التكيفية (Adaptive Icon):** Vector XML احترافي باللون الأزرق الكحلي الداكن (`#0B132B` / `#1E3A8A`) وشعار سيارة ذهبي (`#F59E0B`) في `res/mipmap-anydpi-v26/ic_launcher.xml`.
-- **شاشة البداية الأصلية (Native Launch Screen):** خلفية `#0B132B` مع الشعار الذهبي في المركز في `res/drawable/launch_background.xml`.
-- **الأذونات المطلوبة فقط:**
-  - `android.permission.INTERNET`
-  - `android.permission.ACCESS_NETWORK_STATE`
-- **Queries (Android 11+):** فتح روابط `https`، واتساب (`whatsapp`)، ومعالجة النصوص.
-- **Network Security Config:** يفرض `HTTPS` عالمياً (`cleartextTrafficPermitted="false"`) ويسمح بـ `HTTP` فقط لمضيفات التطوير المحلية (`10.0.2.2`, `localhost`, `127.0.0.1`).
+- **أيقونات Launcher حقيقية بجميع المقاسات (`mdpi` حتى `xxxhdpi`):** أيقونات PNG مخصصة باللون الكحلي `#0B132B` والذهبي `#F59E0B` لأجهزة Android API 23–25، مع Adaptive Vector Icon لـ API 26+.
+- **شاشات وميزات إضافية مكتملة:**
+  - `EditProfilePage` (تعديل الاسم والهاتف واللغة + تغيير كلمة المرور).
+  - خطوة تأكيد رمز إعادة تعيين كلمة المرور داخل `ForgotPasswordPage`.
+  - شرائح سجل البحث (`SearchHistory`) في `CarsListingPage` مع مسح السجل وإعادة البحث بضغطة.
+  - فلتر عدد المقاعد (`Seats`: 2, 5, 7, 9, 10+) داخل `FiltersSheet`.
+  - تحديث الفلاتر فورياً عبر `didUpdateWidget` عند الانتقال من الرئيسية إلى `/cars?brand=...`.
+  - تحسين الذاكرة والأداء: `memCacheWidth` / `maxWidthDiskCache` في `CachedNetworkImage`.
+  - شارة `✓ CLEAN` للسيارات المؤكدة بدون حوادث، عرض `VIN` واللون الداخلي وتاريخ التحديث المنسق، ونسخ نص رسالة واتساب تلقائياً عند عدم ضبط الرقم.
+  - زر سريع لتعديل رابط الخادم مباشرة في شاشة `NETWORK_ERROR`.
+  - ارتفاع آمن للقسم الأفقي (`365px`) لضمان عدم حدوث أي Overflow حتى مع تكبير الخط `1.3x`.
 
 ---
 
-## 3. التوقيع (Signing) — ملاحظة هامة
+## 3. التوقيع والأجهزة
 
-- تم إعداد دعم التوقيع الإنتاجي عبر ملف `mobile/android/key.properties` (مستثنى من Git) داخل `build.gradle.kts`.
-- نظراً لعدم توفر ملف Upload Keystore الخاص بصاحب المشروع، تم بناء هذا الإصدار بتوقيع **debug** ليصبح **قابلاً للتثبيت المباشر والاختبار**.
-- **قبل النشر على Google Play:** أنشئ ملف keystore خاصاً بك وأضف `mobile/android/key.properties` ثم أعد تشغيل:
+- ملف `build.gradle.kts` جاهز لدعم توقيع الإنتاج عبر `mobile/android/key.properties` (مستثنى من Git). حالياً بُني الإصدار بتوقيع `debug` ليقبل التثبيت المباشر والاختبار.
+- **حالة التثبيت على جهاز/محاكي Android:** `adb devices -l` فارغ (لا يوجد جهاز متصل أو AVD مثبّت في هذه البيئة)، لذا لم يتم تنفيذ التثبيت الفعلي داخل هذه الجلسة. لتثبيته على هاتفك:
   ```powershell
-  flutter build apk --release --dart-define=API_BASE_URL=https://YOUR_PRODUCTION_API
+  adb install -r Release\app-release.apk
   ```
-
----
-
-## 4. ملاحظات بيئة البناء والاختبار على الأجهزة
-
-- كان القرص `C:` شبه ممتلئ (`1.79 GB` متاحة)، فتم توجيه `TEMP` و`TMP` ومجلد `mobile/build` عبر Junction إلى `D:\koreaauto-build-cache` (`67.65 GB` متاحة) دون حذف أي ملفات للمستخدم، مع الاستفادة من `gradle-9.5.0-bin` المخزن محلياً.
-- **حالة التثبيت على جهاز/محاكي Android:** أظهر `adb devices` عدم وجود أي جهاز حقيقي متصل أو محاكي AVD مثبّت في هذه البيئة حالياً؛ لذلك تم توثيق عدم تنفيذ التثبيت الفعلي على جهاز Android، ويُنصح بتثبيت `Release/app-release.apk` مباشرة على هاتف Android واختباره مقابل الخادم الحي (`adb install Release/app-release.apk`).
+- **تنبيه لهاتف Android الحقيقي:** العنوان `http://10.0.2.2:5080` مخصص للمحاكي فقط؛ للهاتف الحقيقي انشر الخادم خلف HTTPS وعدّل الرابط داخل التطبيق (**حسابي ← رابط الخادم API**).

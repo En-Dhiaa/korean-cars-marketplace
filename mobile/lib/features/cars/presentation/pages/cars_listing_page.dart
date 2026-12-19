@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/di/service_locator.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/widgets/car_card.dart';
 import '../../../../core/widgets/state_views.dart';
@@ -8,6 +9,7 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../compare/presentation/cubit/compare_cubit.dart';
 import '../../../favorites/presentation/cubit/favorites_cubit.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
+import '../../data/cars_repository.dart';
 import '../../domain/entities/car_entity.dart';
 import '../cubit/cars_cubits.dart';
 import 'filters_sheet.dart';
@@ -24,6 +26,7 @@ class CarsListingPage extends StatefulWidget {
 class _CarsListingPageState extends State<CarsListingPage> {
   final _scrollCtrl = ScrollController();
   late final TextEditingController _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+  List<String> _history = const [];
 
   @override
   void initState() {
@@ -32,6 +35,23 @@ class _CarsListingPageState extends State<CarsListingPage> {
     final filter = CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand);
     context.read<CarsListCubit>().search(filter, lang: lang);
     _scrollCtrl.addListener(_onScroll);
+    _loadHistory();
+  }
+
+  @override
+  void didUpdateWidget(covariant CarsListingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialQuery != widget.initialQuery || oldWidget.initialBrand != widget.initialBrand) {
+      _searchCtrl.text = widget.initialQuery ?? '';
+      final lang = context.read<SettingsCubit>().state.locale.languageCode;
+      context.read<CarsListCubit>().search(CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand), lang: lang);
+    }
+  }
+
+  Future<void> _loadHistory() async {
+    if (!context.read<AuthCubit>().state.isAuthenticated) return;
+    final h = await sl<CarsRepository>().getSearchHistory();
+    if (mounted) setState(() => _history = h);
   }
 
   void _onScroll() {
@@ -104,6 +124,37 @@ class _CarsListingPageState extends State<CarsListingPage> {
               ),
             ),
           ),
+          if (_history.isNotEmpty)
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  ..._history.map(
+                    (h) => Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: ActionChip(
+                        avatar: const Icon(Icons.history_rounded, size: 15),
+                        label: Text(h, style: const TextStyle(fontSize: 12)),
+                        onPressed: () {
+                          _searchCtrl.text = h;
+                          context.read<CarsListCubit>().search(CarFilter(q: h), lang: settings.locale.languageCode);
+                        },
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.reset,
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    onPressed: () async {
+                      await sl<CarsRepository>().clearSearchHistory();
+                      if (mounted) setState(() => _history = const []);
+                    },
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: BlocBuilder<CarsListCubit, CarsListState>(
               builder: (context, state) {
@@ -122,8 +173,14 @@ class _CarsListingPageState extends State<CarsListingPage> {
                   return EmptyStateView(
                     icon: Icons.error_outline_rounded,
                     title: state.failure!.message,
-                    actionLabel: l10n.retry,
-                    onAction: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                    actionLabel: state.failure!.isNetworkError ? l10n.serverUrl : l10n.retry,
+                    onAction: () {
+                      if (state.failure!.isNetworkError) {
+                        context.go('/profile');
+                      } else {
+                        context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode);
+                      }
+                    },
                   );
                 }
                 if (state.cars.isEmpty) {

@@ -19,6 +19,8 @@ const STATUS_OPTIONS = [
 export default function OrdersPage() {
   const { lang, t } = useApp();
   const [orders, setOrders] = useState<CarRequestDto[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<CarRequestDto | null>(null);
   const [statusVal, setStatusVal] = useState(0);
   const [adminNote, setAdminNote] = useState('');
@@ -57,14 +59,43 @@ export default function OrdersPage() {
     }
   };
 
+  const filtered = orders.filter((o) => {
+    if (statusFilter !== 'ALL' && o.statusName !== statusFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return o.customerName.toLowerCase().includes(q) || o.carTitle.toLowerCase().includes(q) || o.externalCarId.includes(q);
+    }
+    return true;
+  });
+
   return (
     <AdminShell>
       <div className="space-y-6">
-        <h1 className="text-2xl font-extrabold">{t.orders}</h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold">{t.orders}</h1>
+          <div className="flex gap-2">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.search}
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+            />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+            >
+              <option value="ALL">{lang === 'ar' ? 'جميع الحالات' : 'All statuses'}</option>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.key}>{lang === 'ar' ? STATUS_LABELS[opt.key].ar : STATUS_LABELS[opt.key].en}</option>
+              ))}
+            </select>
+          </div>
+        </div>
         {msg && <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-sm font-bold">{msg}</div>}
 
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
-          {orders.length === 0 ? (
+          {filtered.length === 0 ? (
             <div className="p-8 text-center text-slate-400 text-sm">{t.noData}</div>
           ) : (
             <table className="w-full text-sm">
@@ -79,7 +110,7 @@ export default function OrdersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {orders.map((o) => {
+                {filtered.map((o) => {
                   const st = STATUS_LABELS[o.statusName] || { ar: o.statusName, en: o.statusName, color: 'bg-slate-100' };
                   return (
                     <tr key={o.id}>

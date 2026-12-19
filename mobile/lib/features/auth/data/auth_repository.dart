@@ -66,5 +66,47 @@ class AuthRepository {
     }
   }
 
+  Future<AppFailure?> resetPassword(String email, String token, String newPassword) async {
+    try {
+      await _api.dio.post('/api/auth/reset-password', data: {
+        'email': email,
+        'resetToken': token,
+        'newPassword': newPassword,
+      });
+      return null;
+    } catch (e) {
+      return _api.mapError(e);
+    }
+  }
+
+  Future<(UserEntity?, AppFailure?)> updateProfile({
+    required String fullName,
+    required String phoneNumber,
+    required String preferredLanguage,
+  }) async {
+    try {
+      final res = await _api.dio.put('/api/auth/me', data: {
+        'fullName': fullName,
+        'phoneNumber': phoneNumber,
+        'preferredLanguage': preferredLanguage,
+      });
+      return (UserEntity.fromJson(Map<String, dynamic>.from(res.data['data'] as Map)), null);
+    } catch (e) {
+      return (null, _api.mapError(e));
+    }
+  }
+
+  Future<AppFailure?> changePassword(String currentPassword, String newPassword) async {
+    try {
+      await _api.dio.post('/api/auth/change-password', data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      });
+      return null;
+    } catch (e) {
+      return _api.mapError(e);
+    }
+  }
+
   Future<void> logout() => _storage.deleteToken();
 }
