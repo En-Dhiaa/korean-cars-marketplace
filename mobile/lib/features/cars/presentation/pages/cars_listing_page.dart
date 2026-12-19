@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/widgets/car_card.dart';
+import '../../../../core/widgets/state_views.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../compare/presentation/cubit/compare_cubit.dart';
+import '../../../favorites/presentation/cubit/favorites_cubit.dart';
+import '../../../settings/presentation/cubit/settings_cubit.dart';
+import '../../domain/entities/car_entity.dart';
+import '../cubit/cars_cubits.dart';
+import 'filters_sheet.dart';
+
+class CarsListingPage extends StatefulWidget {
+  final String? initialQuery;
+  final String? initialBrand;
+  const CarsListingPage({super.key, this.initialQuery, this.initialBrand});
+
+  @override
+  State<CarsListingPage> createState() => _CarsListingPageState();
+}
+
+class _CarsListingPageState extends State<CarsListingPage> {
+  final _scrollCtrl = ScrollController();
+  late final TextEditingController _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    final lang = context.read<SettingsCubit>().state.locale.languageCode;
+    final filter = CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand);
+    context.read<CarsListCubit>().search(filter, lang: lang);
+    _scrollCtrl.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 300) {
+      final lang = context.read<SettingsCubit>().state.locale.languageCode;
+      context.read<CarsListCubit>().loadMore(lang: lang);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final settings = context.watch<SettingsCubit>().state;
+    final favState = context.watch<FavoritesCubit>().state;
+    final compareState = context.watch<CompareCubit>().state;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.navCars),
+        actions: [
+          if (compareState.cars.isNotEmpty)
+            IconButton(
+              icon: Badge(label: Text('${compareState.cars.length}'), child: const Icon(Icons.compare_arrows_rounded)),
+              onPressed: () => context.push('/compare'),
+            ),
+          IconButton(
+            icon: const Icon(Icons.tune_rounded),
+            onPressed: () async {
+              final current = context.read<CarsListCubit>().state.filter;
+              final next = await showModalBottomSheet<CarFilter>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => FiltersSheet(initial: current),
+              );
+              if (next != null && mounted) {
+                context.read<CarsListCubit>().search(next, lang: settings.locale.languageCode);
+              }
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (v) {
+                final cur = context.read<CarsListCubit>().state.filter;
+                context.read<CarsListCubit>().search(cur.copyWith(q: v.trim()), lang: settings.locale.languageCode);
+              },
+              decoration: InputDecoration(
+                hintText: l10n.searchHint,
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.clear_rounded),
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    context.read<CarsListCubit>().search(const CarFilter(), lang: settings.locale.languageCode);
+                  },
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: BlocBuilder<CarsListCubit, CarsListState>(
+              builder: (context, state) {
+                if (state.loading) {
+                  return const Padding(padding: EdgeInsets.all(16), child: CarListSkeleton(count: 4));
+                }
+                if (state.failure != null) {
+                  if (state.failure!.isApiKeyMissing) {
+                    return SingleChildScrollView(
+                      child: ApiNotConfiguredCard(
+                        customNotice: state.failure!.message,
+                        onRetry: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                      ),
+                    );
+                  }
+                  return EmptyStateView(
+                    icon: Icons.error_outline_rounded,
+                    title: state.failure!.message,
+                    actionLabel: l10n.retry,
+                    onAction: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                  );
+                }
+                if (state.cars.isEmpty) {
+                  return EmptyStateView(
+                    icon: Icons.search_off_rounded,
+                    title: l10n.emptyCars,
+                    actionLabel: l10n.reset,
+                    onAction: () {
+                      _searchCtrl.clear();
+                      context.read<CarsListCubit>().search(const CarFilter(), lang: settings.locale.languageCode);
+                    },
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                  child: ListView.separated(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: state.cars.length + (state.loadingMore ? 1 : 0),
+                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    itemBuilder: (_, i) {
+                      if (i >= state.cars.length) {
+                        return const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()));
+                      }
+                      final car = state.cars[i];
+                      return CarCard(
+                        car: car,
+                        currency: settings.currency,
+                        isFavorite: favState.isFavorite(car.id),
+                        isInCompare: compareState.contains(car.id),
+                        onTap: () => context.push('/car/${car.id}'),
+                        onFavoriteTap: () {
+                          if (!context.read<AuthCubit>().state.isAuthenticated) {
+                            context.push('/login');
+                            return;
+                          }
+                          context.read<FavoritesCubit>().toggle(car);
+                        },
+                        onCompareTap: () => context.read<CompareCubit>().toggle(car),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Premium minimal car silhouette in Gold -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M34,42 L41,30 C42.5,27.5 45,26 48,26 L60,26 C63,26 65.5,27.5 67,30 L74,42 C78.5,43.5 81,47.5 81,52 L81,66 C81,68.2 79.2,70 77,70 L74,70 L74,74 C74,76.2 72.2,78 70,78 C67.8,78 66,76.2 66,74 L66,70 L42,70 L42,74 C42,76.2 40.2,78 38,78 C35.8,78 34,76.2 34,74 L34,70 L31,70 C28.8,70 27,68.2 27,66 L27,52 C27,47.5 29.5,43.5 34,42 Z M44.5,33 L39.5,42 L68.5,42 L63.5,33 C62.7,31.7 61.5,31 60,31 L48,31 C46.5,31 45.3,31.7 44.5,33 Z M38,54 A4,4 0 1,0 38,62 A4,4 0 1,0 38,54 Z M70,54 A4,4 0 1,0 70,62 A4,4 0 1,0 70,54 Z" />
+</vector>
