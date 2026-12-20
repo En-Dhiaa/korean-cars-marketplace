@@ -34,6 +34,22 @@ class AuthCubit extends Cubit<AuthState> {
       return false;
     }
     emit(AuthState(user: u));
+    return u != null;
+  }
+
+  Future<bool> loginWithGoogle() async {
+    emit(AuthState(loading: true, user: state.user));
+    final (u, err) = await _repo.signInWithGoogle();
+    if (err != null) {
+      emit(AuthState(user: state.user, error: err.message));
+      return false;
+    }
+    if (u == null) {
+      // User dismissed Google account picker — restore calm idle state with zero error
+      emit(AuthState(user: state.user));
+      return false;
+    }
+    emit(AuthState(user: u));
     return true;
   }
 
@@ -53,11 +69,15 @@ class AuthCubit extends Cubit<AuthState> {
       lang: lang,
     );
     if (err != null) {
+      if (err.code == 'EMAIL_CONFIRMATION_REQUIRED') {
+        emit(AuthState(info: err.message));
+        return false;
+      }
       emit(AuthState(error: err.message));
       return false;
     }
     emit(AuthState(user: u));
-    return true;
+    return u != null;
   }
 
   Future<void> forgotPassword(String email) async {
@@ -68,17 +88,6 @@ class AuthCubit extends Cubit<AuthState> {
     } else {
       emit(AuthState(info: msg));
     }
-  }
-
-  Future<bool> resetPassword(String email, String token, String newPassword) async {
-    emit(const AuthState(loading: true));
-    final err = await _repo.resetPassword(email, token, newPassword);
-    if (err != null) {
-      emit(AuthState(error: err.message));
-      return false;
-    }
-    emit(const AuthState(info: 'Password updated successfully. You can now sign in.'));
-    return true;
   }
 
   Future<bool> updateProfile({
@@ -100,14 +109,25 @@ class AuthCubit extends Cubit<AuthState> {
     return true;
   }
 
-  Future<bool> changePassword(String currentPassword, String newPassword) async {
+  Future<bool> changePassword(String newPassword) async {
     emit(AuthState(loading: true, user: state.user));
-    final err = await _repo.changePassword(currentPassword, newPassword);
+    final err = await _repo.changePassword(newPassword);
     if (err != null) {
       emit(AuthState(user: state.user, error: err.message));
       return false;
     }
-    emit(AuthState(user: state.user, info: 'Password changed'));
+    emit(AuthState(user: state.user, info: 'Password updated'));
+    return true;
+  }
+
+  Future<bool> deleteAccount() async {
+    emit(AuthState(loading: true, user: state.user));
+    final err = await _repo.deleteAccount();
+    if (err != null) {
+      emit(AuthState(user: state.user, error: err.message));
+      return false;
+    }
+    emit(const AuthState());
     return true;
   }
 

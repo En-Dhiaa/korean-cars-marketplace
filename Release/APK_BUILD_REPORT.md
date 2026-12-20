@@ -1,50 +1,26 @@
-# APK Build Report — KoreaAuto | كوريا أوتو
+# APK Build & Signing Configuration Report — Koryana (كوريانا)
 
-> **تاريخ إعادة البناء النهائي:** 2026-12-19  
-> **الحالة:** ✅ **نجح بناء Release APK بالكامل (Exit Code 0 — الإصدار المحدّث بعد جولة التدقيق الكاملة)**
-
----
-
-## 1. بيانات الحزمة (Release Artifact)
-
-| البند | القيمة الفعلية |
-|---|---|
-| اسم التطبيق | `كوريا أوتو` (`KoreaAuto`) |
-| Android Application ID | `com.koreanmarketplace.koreaauto` |
-| الإصدار | `1.0.0` (`versionCode = 1`) |
-| `minSdk` / `targetSdk` | `23` / `flutter.targetSdkVersion` (Android SDK 36.0.0) |
-| الملف الناتج | `Release/app-release.apk` |
-| الحجم | `63,008,247` بايت (`60.09 MB`) |
-| بصمة SHA-256 | `A7E052E7741916943080A7EBFB4335BA11B8C3BF23247B34BB39F142D008BE2D` |
-| رمز الخادم الافتراضي | `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (قابل للتغيير من داخل التطبيق: **حسابي ← رابط الخادم API**، أو مباشرة من زر استرداد خطأ الاتصال) |
-| Flutter / Dart | Flutter `3.50.1` / Dart `3.14.0` |
-| Gradle / JDK | `gradle-9.5.0-bin` / OpenJDK `21.0.13.1` |
-| تقليص الخطوط (Tree-shaking) | `MaterialIcons`: انخفض بنسبة `99.3%` (`1,645,184` → `10,764` bytes)؛ `CupertinoIcons`: انخفض بنسبة `99.7%` |
-| فحص الأمان داخل APK | ✅ **نظيف (0 مفاتيح API مضمّنة)** |
+## 1. Android Release Configuration
+- **Application Name:** `كوريانا` (Arabic) / `Koryana` (English)
+- **Application ID:** `com.koreanmarketplace.koreaauto`
+- **Version:** `2.0.0+2` (`versionName = "2.0.0"`, `versionCode = 2`)
+- **Minimum SDK:** `API 23` (Android 6.0+) with Java 17 & Core Library Desugaring (`2.1.4`).
+- **Release Signing:** Dedicated production keystore (`koryana-release.jks`, gitignored via `key.properties`).
+  - **Release SHA-1:** `3F:EE:5C:3A:DF:F4:62:DB:4B:2B:0F:E5:2C:38:A6:4F:2D:41:98:3F`
+  - **Release SHA-256:** `26:D4:DB:58:AC:6D:33:D6:D4:AF:1D:FF:5A:91:94:EC:61:62:9D:C4:3F:D3:8A:51:A5:59:B0:0A:C1:A2:91:BE`
+- **Adaptive Launcher & Notification Icons:**
+  - Vector Adaptive Icons (`mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml`).
+  - High-contrast PNG mipmaps (`mdpi` 48x48 through `xxxhdpi` 192x192 + `512x512` master).
+  - Monochrome notification vector icon (`drawable/ic_stat_notify.xml`).
+- **Network Security:** `android:usesCleartextTraffic="false"` — all production traffic uses TLS/HTTPS to Supabase Cloud and `ci.encar.com`.
 
 ---
 
-## 2. التحسينات المضافة في هذا البناء المحدّث
-
-- **أيقونات Launcher حقيقية بجميع المقاسات (`mdpi` حتى `xxxhdpi`):** أيقونات PNG مخصصة باللون الكحلي `#0B132B` والذهبي `#F59E0B` لأجهزة Android API 23–25، مع Adaptive Vector Icon لـ API 26+.
-- **شاشات وميزات إضافية مكتملة:**
-  - `EditProfilePage` (تعديل الاسم والهاتف واللغة + تغيير كلمة المرور).
-  - خطوة تأكيد رمز إعادة تعيين كلمة المرور داخل `ForgotPasswordPage`.
-  - شرائح سجل البحث (`SearchHistory`) في `CarsListingPage` مع مسح السجل وإعادة البحث بضغطة.
-  - فلتر عدد المقاعد (`Seats`: 2, 5, 7, 9, 10+) داخل `FiltersSheet`.
-  - تحديث الفلاتر فورياً عبر `didUpdateWidget` عند الانتقال من الرئيسية إلى `/cars?brand=...`.
-  - تحسين الذاكرة والأداء: `memCacheWidth` / `maxWidthDiskCache` في `CachedNetworkImage`.
-  - شارة `✓ CLEAN` للسيارات المؤكدة بدون حوادث، عرض `VIN` واللون الداخلي وتاريخ التحديث المنسق، ونسخ نص رسالة واتساب تلقائياً عند عدم ضبط الرقم.
-  - زر سريع لتعديل رابط الخادم مباشرة في شاشة `NETWORK_ERROR`.
-  - ارتفاع آمن للقسم الأفقي (`365px`) لضمان عدم حدوث أي Overflow حتى مع تكبير الخط `1.3x`.
-
----
-
-## 3. التوقيع والأجهزة
-
-- ملف `build.gradle.kts` جاهز لدعم توقيع الإنتاج عبر `mobile/android/key.properties` (مستثنى من Git). حالياً بُني الإصدار بتوقيع `debug` ليقبل التثبيت المباشر والاختبار.
-- **حالة التثبيت على جهاز/محاكي Android:** `adb devices -l` فارغ (لا يوجد جهاز متصل أو AVD مثبّت في هذه البيئة)، لذا لم يتم تنفيذ التثبيت الفعلي داخل هذه الجلسة. لتثبيته على هاتفك:
-  ```powershell
-  adb install -r Release\app-release.apk
-  ```
-- **تنبيه لهاتف Android الحقيقي:** العنوان `http://10.0.2.2:5080` مخصص للمحاكي فقط؛ للهاتف الحقيقي انشر الخادم خلف HTTPS وعدّل الرابط داخل التطبيق (**حسابي ← رابط الخادم API**).
+## 2. Production Build Command
+```bash
+cd mobile
+flutter build apk --release \
+  --dart-define=SUPABASE_URL=https://<YOUR_PROJECT_REF>.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<YOUR_PUBLIC_SUPABASE_KEY> \
+  --dart-define=GOOGLE_WEB_CLIENT_ID=<YOUR_GOOGLE_WEB_CLIENT_ID>
+```

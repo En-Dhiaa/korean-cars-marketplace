@@ -1,69 +1,41 @@
-# KoreaAuto | كوريا أوتو — Korean Cars Marketplace (Yemen)
+# كوريانا | Koryana — Saudi Korean Cars Marketplace 🇸🇦
 
-منصة متكاملة لاستعراض السيارات الكورية المستعملة وطلب استيرادها إلى اليمن، مبنية ببنية **Clean Architecture** على ثلاث طبقات:
-
-1. **تطبيق Android (Flutter / Dart):** `mobile/` — `BLoC/Cubit`, `GetIt`, `Equatable`, `Dio`, `GoRouter`, `Cached Network Image`, `Secure Storage`, `SignalR`, العربية RTL افتراضياً + الإنجليزية LTR، الوضع الليلي والنهاري، خط Cairo.
-2. **الخادم الخلفي (ASP.NET Core 8 Web API):** `backend/` — `Clean Architecture`, `Entity Framework Core` (يدعم **PostgreSQL / Supabase** و**SQLite**), `JWT`, `RBAC` (`Customer`/`Staff`/`Admin`), `SignalR` للمحادثات المباشرة، `Rate Limiting`، طبقة مزود بيانات مستقلة `ICarDataProvider` (`EncarApiProvider` + `EncarDataProvider`)، كاش متعدد المستويات لحماية حصة الخطة المجانية (100 طلب/يوم).
-3. **لوحة التحكم الإدارية (Next.js 14 Responsive):** `admin/` — العربية RTL والإنجليزية LTR، الوضع الليلي/النهاري، إحصائيات ورسوم بيانية، تنسيق السيارات المميزة/المقترحة/المخفية، إدارة الطلبات والمستخدمين والمحادثات الفورية وإعدادات التطبيق (واتساب، العملات، مزود API، الكاش).
+**Koryana (كوريانا)** is a full-stack **Flutter + Supabase** Korean vehicle marketplace and import platform built for the **Kingdom of Saudi Arabia (`SA`, `SAR` ريال سعودي)**.
 
 ---
 
-## حالة مزود بيانات ENCAR (خطوة تفعيل واحدة)
+## Architecture (100% Flutter + Supabase Cloud)
 
-انظر التقرير الكامل في **[API_RESEARCH_REPORT.md](./API_RESEARCH_REPORT.md)**.
+- **`mobile/` — Flutter Mobile Application (Android & iOS-compatible)**
+  - Clean Architecture (`Presentation`, `Application / BLoC-Cubit`, `Domain`, `Data / Repositories`), `GetIt`, `Equatable`, `GoRouter` (`StatefulShellRoute.indexedStack`), `CachedNetworkImage`, `FlutterSecureStorage`, `supabase_flutter`, `google_sign_in`, `firebase_messaging`, `flutter_local_notifications`, `share_plus`.
+  - Arabic (`RTL`, default) & English (`LTR`) with `Cairo` typography, Dark & Light luxury automotive themes, and custom Adaptive App Icon.
+  - Saudi Riyal (`SAR`) pricing, interactive **Saudi Import Landed Cost Calculator** (Sea Freight + 5% Customs + 15% Saudi VAT + Clearance + SASO + Service Fee), **Local Saudi Showroom 🇸🇦**, Saved Searches & Smart Alerts, Compare Cars, 10-Stage Import Order Tracking, dynamic Saudi WhatsApp inquiry, and Supabase Realtime Advisor Chat.
+- **`admin_web/` — Flutter Web Admin Dashboard**
+  - Responsive desktop/web administration console with real Supabase Auth & Row Level Security (`admin` / `staff` roles) covering all 16 modules: Dashboard Analytics, Users, ENCAR Vehicles, Featured Curations, Local Saudi Showroom CRUD, Saved Searches, Favorites Analytics, Orders, 10-Stage Import Tracking, Realtime Customer Chat, Push Notifications Broadcast, Saudi Import Rules, Exchange Rate Management (with live `open.er-api.com` sync), API Diagnostics, API Usage Monitoring, and App Settings.
+- **`supabase/` — Supabase Cloud Infrastructure**
+  - [`supabase/migrations/20261219000001_koryana_saudi_schema.sql`](supabase/migrations/20261219000001_koryana_saudi_schema.sql): PostgreSQL 15+ schema, strict RLS on every table, Storage buckets (`showroom-photos`, `chat-attachments`, `order-documents`), Realtime publications, and atomic triggers/RPCs.
+  - [`supabase/functions/encar-catalog/`](supabase/functions/encar-catalog/index.ts): Server-side ENCAR API integration (`ENCAR_API_KEY` stored strictly in Supabase Edge Function Secrets), 10-minute PostgreSQL caching, in-flight deduplication, single HTTP 503 retry, `404 SOLD_OR_REMOVED` eviction, `Price * 10,000 KRW -> SAR` conversion, `FormYear` parsing, passive smart alerts, and Admin Diagnostics.
+  - [`supabase/functions/push-dispatch/`](supabase/functions/push-dispatch/index.ts): Firebase Cloud Messaging (FCM HTTP v1 RS256) push notification dispatcher.
+  - [`supabase/functions/delete-account/`](supabase/functions/delete-account/index.ts): Authenticated account & storage cleanup.
 
-- لا يقدّم `encar.com` واجهة API عامة رسمية.
-- المزود الأساسي المختار: **`https://www.encar-api.com/`** (خطة مجانية **€0 للأبد**، **100 طلب/يوم**، بيانات حية من Encar، جميع الحقول والنقاط، فحص توفر لحظي `404 SOLD_OR_REMOVED`).
-- المزود الاحتياطي المدمج: **`https://encardata.com/`** (خطة مجانية **500 طلب/يوم**، إعلانات أقدم من 7 أيام).
-- **للتفعيل:** افتح `https://www.encar-api.com/#contact` (أو `/free`)، أدخل بريدك الإلكتروني واستلم مفتاح `avg_free_...`، ثم أضفه في الخادم الخلفي عبر متغير البيئة `CarProvider__EncarApiKey` أو في `backend/src/KoreaAuto.Api/appsettings.Local.json` أو من شاشة **إعدادات التطبيق** داخل لوحة التحكم الإدارية.
-- **ممنوع:** لا تُضَمَّن أي مفاتيح API داخل تطبيق Android APK أو داخل GitHub.
-
----
-
-## التشغيل السريع محلياً
-
-### 1. الخادم الخلفي (`backend/`)
-انسخ `.env.example` واضبط المتغيرات (على الأقل `Jwt__Secret` و`SeedAdmin__Email` و`SeedAdmin__Password`):
-
-```powershell
-cd backend
-# للتشغيل المحلي بالاعتماد على الحزم المخزنة محلياً:
-dotnet restore KoreaAuto.sln --source "$env:USERPROFILE\.nuget\packages" --ignore-failed-sources
-dotnet run --project src/KoreaAuto.Api --urls http://0.0.0.0:5080
-```
-- واجهة Swagger (في بيئة التطوير): `http://localhost:5080/swagger`
-- فحص الصحة: `http://localhost:5080/health`
-- للتبديل إلى **PostgreSQL / Supabase**: اضبط `Database__Provider=PostgreSQL` و`ConnectionStrings__DefaultConnection`.
-
-### 2. لوحة التحكم الإدارية (`admin/`)
-```powershell
-cd admin
-copy .env.example .env.local
-npm install
-npm run dev
-# http://localhost:3000
-```
-
-### 3. تطبيق Android (`mobile/`)
-```powershell
-cd mobile
-flutter pub get
-flutter build apk --release --dart-define=API_BASE_URL=https://YOUR_API_HOST
-```
-> داخل إعدادات التطبيق (**حسابي ← رابط الخادم API**) يمكن أيضاً تعديل رابط الخادم للاختبار على جهاز Android حقيقي.
+> **Zero ASP.NET Core & Zero Next.js:** Legacy custom backend and Next.js folders have been completely retired and removed in favor of Flutter + Supabase.
 
 ---
 
-## الأمان
-- جميع مفاتيح API و`Jwt:Secret` وبيانات الاتصال تُدار على الخادم فقط ومستثناة عبر `.gitignore`.
-- كلمات المرور تُشفَّر باستخدام `PasswordHasher` (PBKDF2).
-- نقاط الإدارة محمية بصلاحيات `Admin`/`Staff` مع Rate Limiting وترويسات أمان HTTP.
-- Android `networkSecurityConfig` يفرض HTTPS عالمياً ويسمح بالـ HTTP فقط للمحاكي المحلي (`10.0.2.2`, `localhost`, `127.0.0.1`).
+## Quick Start & Cloud Deployment
+
+See [`SUPABASE_DEPLOYMENT.md`](SUPABASE_DEPLOYMENT.md) and [`.env.example`](.env.example) for step-by-step Supabase migration, Edge Function secret configuration, Google OAuth setup, and `--dart-define` build commands.
 
 ---
 
-## الاختبارات والتقارير
-- [API_RESEARCH_REPORT.md](./API_RESEARCH_REPORT.md)
-- [APK_BUILD_REPORT.md](./APK_BUILD_REPORT.md)
-- [FINAL_QA_REPORT.md](./FINAL_QA_REPORT.md)
-- [FINAL_DELIVERY_REPORT.md](./FINAL_DELIVERY_REPORT.md)
+## Engineering Reports
+
+1. [`API_DIAGNOSTIC_REPORT.md`](API_DIAGNOSTIC_REPORT.md)
+2. [`API_INTEGRATION_REPORT.md`](API_INTEGRATION_REPORT.md)
+3. [`GOOGLE_AUTH_SETUP_REPORT.md`](GOOGLE_AUTH_SETUP_REPORT.md)
+4. [`FIREBASE_NOTIFICATIONS_REPORT.md`](FIREBASE_NOTIFICATIONS_REPORT.md)
+5. [`SAUDI_MARKET_CONFIGURATION.md`](SAUDI_MARKET_CONFIGURATION.md)
+6. [`UI_UX_REPORT.md`](UI_UX_REPORT.md)
+7. [`PERFORMANCE_REPORT.md`](PERFORMANCE_REPORT.md)
+8. [`FINAL_QA_REPORT.md`](FINAL_QA_REPORT.md)
+9. [`FINAL_DELIVERY_REPORT.md`](FINAL_DELIVERY_REPORT.md)

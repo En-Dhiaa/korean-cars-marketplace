@@ -4,8 +4,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/di/service_locator.dart';
 import 'core/l10n/app_localizations.dart';
 import 'core/router/app_router.dart';
+import 'core/services/fcm_push_service.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
+import 'features/cars/presentation/cubit/cars_cubits.dart';
 import 'features/chat/presentation/cubit/chat_cubit.dart';
 import 'features/compare/presentation/cubit/compare_cubit.dart';
 import 'features/favorites/presentation/cubit/favorites_cubit.dart';
@@ -15,11 +17,14 @@ import 'features/settings/presentation/cubit/settings_cubit.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initServiceLocator();
-  runApp(const KoreaAutoApp());
+  sl<FcmPushService>().onDeepLinkNavigate = (route) {
+    appRouter.push(route);
+  };
+  runApp(const KoryanaApp());
 }
 
-class KoreaAutoApp extends StatelessWidget {
-  const KoreaAutoApp({super.key});
+class KoryanaApp extends StatelessWidget {
+  const KoryanaApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +36,13 @@ class KoreaAutoApp extends StatelessWidget {
         BlocProvider.value(value: sl<CompareCubit>()),
         BlocProvider.value(value: sl<RequestsCubit>()),
         BlocProvider.value(value: sl<ChatCubit>()),
+        BlocProvider.value(value: sl<HomeCubit>()),
+        BlocProvider.value(value: sl<CarsListCubit>()),
       ],
       child: BlocBuilder<SettingsCubit, SettingsState>(
         builder: (context, settings) => MaterialApp.router(
           debugShowCheckedModeBanner: false,
-          title: 'كوريا أوتو | KoreaAuto',
+          title: 'كوريانا | Koryana',
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: settings.themeMode,

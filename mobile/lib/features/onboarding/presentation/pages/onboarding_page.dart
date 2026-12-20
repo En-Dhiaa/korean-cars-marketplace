@@ -4,6 +4,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/koryana_logo.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -30,12 +31,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final slides = [
-      (Icons.public_rounded, l10n.isAr ? 'آلاف السيارات الكورية الحقيقية' : 'Live Korean Car Listings',
-          l10n.isAr ? 'تصفّح إعلانات سوق كوريا الجنوبية المحدّثة مباشرة عبر مزود API معتمد.' : 'Browse used Korean cars synced through a verified REST API provider.'),
-      (Icons.tune_rounded, l10n.isAr ? 'بحث ذكي وفلاتر متقدمة' : 'Powerful Search & Filters',
-          l10n.isAr ? 'ابحث حسب الماركة، الموديل، سنة الصنع، الوقود، ناقل الحركة والسعر وقارن بين السيارات.' : 'Filter by brand, model, year, fuel, transmission, mileage, and price.'),
-      (Icons.support_agent_rounded, l10n.isAr ? 'اطلب سيارتك وتواصل معنا فوراً' : 'Request & Chat Instantly',
-          l10n.isAr ? 'أرسل طلب الاستيراد إلى اليمن أو تواصل مباشرة عبر واتساب أو المحادثة الداخلية.' : 'Submit import requests to Yemen or message our team via WhatsApp and live chat.'),
+      (
+        Icons.public_rounded,
+        l10n.isAr ? 'آلاف السيارات الكورية الحية بالريال السعودي' : 'Live Korean Cars Priced in SAR',
+        l10n.isAr
+            ? 'تصفّح إعلانات السوق الكوري الحقيقية مباشرة مع السعر بالريال السعودي وتقرير الفحص الفني الكوري.'
+            : 'Browse verified Korean market vehicles with live Saudi Riyal conversion and Korean inspection reports.',
+      ),
+      (
+        Icons.calculate_rounded,
+        l10n.isAr ? 'حاسبة استيراد سعودية شاملة وشفافة' : 'Transparent Saudi Import Calculator',
+        l10n.isAr
+            ? 'اعرف التكلفة التقديرية الشاملة للشحن البحري والجمارك وضريبة القيمة المضافة 15% والتخليص ومطابقة SASO.'
+            : 'Estimate sea freight, 5% customs duty, 15% Saudi VAT, port clearance, and SASO conformity upfront.',
+      ),
+      (
+        Icons.local_shipping_rounded,
+        l10n.isAr ? 'تتبع طلبك في 10 مراحل حتى مدينتك 🇸🇦' : '10-Stage Import Tracking to Your City 🇸🇦',
+        l10n.isAr
+            ? 'تابع سيارتك من الفحص والشراء في كوريا حتى الشحن والتخليص والتسليم في الرياض وجدة والدمام وكافة مدن المملكة.'
+            : 'Track every milestone from Korea purchase and shipping to Saudi customs clearance and doorstep delivery.',
+      ),
     ];
 
     return Scaffold(
@@ -44,9 +60,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(onPressed: _finish, child: Text(l10n.isAr ? 'تخطي' : 'Skip')),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const KoryanaLogo(size: 40),
+                  TextButton(
+                    onPressed: _finish,
+                    child: Text(l10n.isAr ? 'تخطي' : 'Skip'),
+                  ),
+                ],
               ),
               Expanded(
                 child: PageView.builder(
@@ -59,15 +81,31 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       Container(
                         padding: const EdgeInsets.all(32),
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryBlue.withValues(alpha: 0.1),
+                          color: AppTheme.primaryEmerald.withValues(alpha: 0.14),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(slides[i].$1, size: 78, color: AppTheme.primaryBlue),
+                        child: Icon(
+                          slides[i].$1,
+                          size: 74,
+                          color: AppTheme.primaryEmerald,
+                        ),
                       ),
-                      const SizedBox(height: 36),
-                      Text(slides[i].$2, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 34),
+                      Text(
+                        slides[i].$2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                      ),
                       const SizedBox(height: 12),
-                      Text(slides[i].$3, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.6)),
+                      Text(
+                        slides[i].$3,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.grey.shade500,
+                          height: 1.6,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -82,7 +120,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     height: 8,
                     width: _index == i ? 28 : 8,
                     decoration: BoxDecoration(
-                      color: _index == i ? AppTheme.primaryBlue : Colors.grey.shade300,
+                      color: _index == i ? AppTheme.primaryEmerald : Colors.grey.shade400,
                       borderRadius: BorderRadius.circular(6),
                     ),
                   ),
@@ -94,14 +132,19 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 child: ElevatedButton(
                   onPressed: () {
                     if (_index < slides.length - 1) {
-                      _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+                      _controller.nextPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOut,
+                      );
                     } else {
                       _finish();
                     }
                   },
-                  child: Text(_index == slides.length - 1
-                      ? (l10n.isAr ? 'ابدأ الآن' : 'Get Started')
-                      : (l10n.isAr ? 'التالي' : 'Next')),
+                  child: Text(
+                    _index == slides.length - 1
+                        ? (l10n.isAr ? 'ابدأ استكشاف كوريانا' : 'Explore Koryana')
+                        : (l10n.isAr ? 'التالي' : 'Next'),
+                  ),
                 ),
               ),
             ],

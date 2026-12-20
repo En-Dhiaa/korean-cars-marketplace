@@ -8,7 +8,14 @@ class RequestsState extends Equatable {
   final bool submitting;
   final List<CarOrderEntity> items;
   final String? error;
-  const RequestsState({this.loading = false, this.submitting = false, this.items = const [], this.error});
+
+  const RequestsState({
+    this.loading = false,
+    this.submitting = false,
+    this.items = const [],
+    this.error,
+  });
+
   @override
   List<Object?> get props => [loading, submitting, items, error];
 }
@@ -20,8 +27,11 @@ class RequestsCubit extends Cubit<RequestsState> {
   Future<void> loadMine() async {
     emit(RequestsState(loading: true, items: state.items));
     final (list, err) = await _repo.myRequests();
-    if (err != null) emit(RequestsState(items: state.items, error: err.message));
-    else emit(RequestsState(items: list));
+    if (err != null) {
+      emit(RequestsState(items: state.items, error: err.message));
+    } else {
+      emit(RequestsState(items: list));
+    }
   }
 
   Future<(CarOrderEntity?, String?)> submit({
@@ -31,13 +41,29 @@ class RequestsCubit extends Cubit<RequestsState> {
     String? city,
   }) async {
     emit(RequestsState(submitting: true, items: state.items));
-    final (order, err) = await _repo.createRequest(car: car, note: note, phone: phone, city: city);
+    final (order, err) = await _repo.createRequest(
+      car: car,
+      note: note,
+      phone: phone,
+      city: city,
+    );
     if (err != null || order == null) {
       emit(RequestsState(items: state.items, error: err?.message));
       return (null, err?.message ?? 'Failed');
     }
-    emit(RequestsState(items: [order, ...state.items]));
+    await loadMine();
     return (order, null);
+  }
+
+  Future<String?> approveOrderQuote(String requestId, {String note = ''}) async {
+    emit(RequestsState(submitting: true, items: state.items));
+    final err = await _repo.approveQuote(requestId, note: note);
+    if (err != null) {
+      emit(RequestsState(items: state.items, error: err.message));
+      return err.message;
+    }
+    await loadMine();
+    return null;
   }
 
   void clear() => emit(const RequestsState());

@@ -34,9 +34,9 @@ class ChatCubit extends Cubit<ChatState> {
     final (msgs, err) = await _repo.getMessages(conversationId);
     emit(ChatState(conversations: state.conversations, messages: msgs, error: err?.message));
     await _repo.markRead(conversationId);
-    await _repo.connectHub(conversationId, (incoming) {
-      if (!isClosed && !state.messages.any((m) => m.id == incoming.id)) {
-        emit(ChatState(conversations: state.conversations, messages: [...state.messages, incoming]));
+    await _repo.subscribeRealtime(conversationId, (snapshot) {
+      if (!isClosed) {
+        emit(ChatState(conversations: state.conversations, messages: snapshot));
       }
     });
   }
@@ -55,16 +55,29 @@ class ChatCubit extends Cubit<ChatState> {
   Future<void> sendImage(String conversationId, String filePath) async {
     final (url, upErr) = await _repo.uploadImage(filePath);
     if (upErr != null || url == null) return;
-    final (msg, _) = await _repo.sendMessage(conversationId: conversationId, content: '', messageType: 1, imageUrl: url);
+    final (msg, _) = await _repo.sendMessage(
+      conversationId: conversationId,
+      content: '',
+      messageType: 'image',
+      imageUrl: url,
+    );
     if (msg != null && !state.messages.any((m) => m.id == msg.id)) {
       emit(ChatState(conversations: state.conversations, messages: [...state.messages, msg]));
     }
   }
 
-  Future<ConversationEntity?> createOrOpenForCar({String? carRequestId, String? externalCarId, String? carTitle}) async {
-    final (conv, _) = await _repo.createOrGet(carRequestId: carRequestId, externalCarId: externalCarId, carTitle: carTitle);
+  Future<ConversationEntity?> createOrOpenForCar({
+    String? carRequestId,
+    String? externalCarId,
+    String? carTitle,
+  }) async {
+    final (conv, _) = await _repo.createOrGet(
+      carRequestId: carRequestId,
+      externalCarId: externalCarId,
+      carTitle: carTitle,
+    );
     return conv;
   }
 
-  Future<void> leaveRoom() => _repo.disconnectHub();
+  Future<void> leaveRoom() => _repo.unsubscribeRealtime();
 }

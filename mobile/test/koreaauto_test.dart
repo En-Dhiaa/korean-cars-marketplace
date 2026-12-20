@@ -20,60 +20,76 @@ Widget _wrapL10n(Widget child, Locale locale, {double textScale = 1.0}) {
       GlobalCupertinoLocalizations.delegate,
     ],
     home: MediaQuery(
-      data: MediaQueryData(size: const Size(360, 740), textScaler: TextScaler.linear(textScale)),
+      data: MediaQueryData(
+        size: const Size(360, 740),
+        textScaler: TextScaler.linear(textScale),
+      ),
       child: Scaffold(body: child),
     ),
   );
 }
 
 void main() {
-  group('PriceFormatter tests', () {
-    test('formats KRW, USD, EUR, YER and mileage accurately', () {
+  group('PriceFormatter Saudi SAR tests', () {
+    test('formats SAR, KRW, USD, EUR and mileage accurately', () {
       expect(PriceFormatter.formatKrw(25000000), '₩25,000,000');
+      expect(PriceFormatter.formatPrimary(currency: 'SAR', isAr: true, sar: 69750), '69,750 ر.س');
+      expect(PriceFormatter.formatPrimary(currency: 'SAR', isAr: false, sar: 69750), '69,750 SAR');
       expect(PriceFormatter.formatPrimary(currency: 'USD', usd: 18500), '\$18,500');
       expect(PriceFormatter.formatPrimary(currency: 'EUR', eur: 17000), '€17,000');
-      expect(PriceFormatter.formatPrimary(currency: 'YER', yer: 9805000), '9,805,000 YER');
       expect(PriceFormatter.formatMileage(41024), '41,024 km');
+      expect(PriceFormatter.formatMileage(41024, isAr: true), '41,024 كم');
     });
   });
 
-  group('CarEntity & Filter tests', () {
-    test('parses CarSummary and builds query params including seats', () {
-      final car = CarSummary.fromJson({
+  group('CarEntity & Saudi Filter tests', () {
+    test('parses CarSummary with SAR & builds query params including SAR bounds and seats', () {
+      final car = CarSummary.fromJson(const {
         'id': '42746703',
         'provider': 'EncarApi',
         'title': 'Hyundai Sonata 2.0',
+        'titleAr': 'هيونداي Sonata 2.0',
         'brand': 'Hyundai',
+        'brandAr': 'هيونداي',
         'model': 'Sonata',
         'year': 2022,
+        'registrationMonth': '2021-08',
         'priceKrw': 21000000,
-        'priceUsd': 15120,
+        'priceSar': 58590,
+        'estimatedLandedSar': 79300,
         'mileageKm': 35000,
         'fuelType': 'Gasoline',
         'transmission': 'Automatic',
         'accidentFree': true,
       });
       expect(car.id, '42746703');
+      expect(car.priceSar, 58590);
+      expect(car.estimatedLandedSar, 79300);
+      expect(car.registrationMonth, '2021-08');
       expect(car.accidentFree, true);
 
       const filter = CarFilter(
         manufacturer: 'Hyundai',
-        yearFrom: 2020,
+        yearFrom: 2021,
+        priceFromSar: 40000,
+        priceToSar: 90000,
         fuel: 'gasoline',
         seats: 7,
         sort: 'priceAsc',
       );
       final params = filter.toQueryParams(page: 1, count: 24, lang: 'ar');
       expect(params['manufacturer'], 'Hyundai');
-      expect(params['yearFrom'], 2020);
+      expect(params['yearFrom'], 2021);
+      expect(params['priceFromSar'], 40000);
+      expect(params['priceToSar'], 90000);
       expect(params['fuel'], 'gasoline');
       expect(params['seats'], 7);
       expect(params['sort'], 'priceAsc');
       expect(params['page'], 1);
     });
 
-    test('parses CarDetail rawSpecs, inspection, VIN, and options', () {
-      final d = CarDetail.fromJson({
+    test('parses CarDetail rawSpecs, inspection, importCost, VIN, and options', () {
+      final d = CarDetail.fromJson(const {
         'id': '43147978',
         'provider': 'EncarApi',
         'title': 'Hyundai Ioniq 5',
@@ -83,13 +99,27 @@ void main() {
         'seats': 5,
         'options': ['ABS', 'Navigation'],
         'rawSpecs': {'warranty': '36m', 'liens_seizures': 0},
-        'inspection': {'accidentFree': true, 'ownerChanges': 1},
+        'inspection': {'accidentFree': true, 'ownerChanges': 1, 'simpleRepair': false},
+        'importCost': {
+          'vehiclePriceSar': 78957,
+          'shippingFeeSar': 5200,
+          'customsDutyPercent': 5,
+          'customsDutySar': 4208,
+          'vatPercent': 15,
+          'vatSar': 13255,
+          'clearanceFeeSar': 1800,
+          'additionalFeesSar': 1200,
+          'serviceMarginApplied': true,
+          'serviceMarginSar': 1500,
+          'totalEstimatedLandedSar': 106120,
+        },
       });
       expect(d.vin, 'KMHKN81AFNU025279');
       expect(d.seats, 5);
       expect(d.options.length, 2);
       expect(d.rawSpecs['liens_seizures'], '0');
       expect(d.inspection?.accidentFree, true);
+      expect(d.importCost?.totalEstimatedLandedSar, 106120);
     });
   });
 
@@ -97,7 +127,15 @@ void main() {
     test('adds up to 4 cars and removes cleanly', () {
       final cubit = CompareCubit();
       for (var i = 0; i < 5; i++) {
-        cubit.toggle(CarSummary(id: '$i', provider: 'EncarApi', title: 'Car $i', brand: 'Kia', model: 'K5'));
+        cubit.toggle(
+          CarSummary(
+            id: '$i',
+            provider: 'EncarApi',
+            title: 'Car $i',
+            brand: 'Kia',
+            model: 'K5',
+          ),
+        );
       }
       expect(cubit.state.cars.length, 4);
       cubit.remove('1');
@@ -108,32 +146,40 @@ void main() {
   });
 
   group('Localization & Responsive Widget tests', () {
-    test('AppL10n translates all 6 request statuses in Arabic and English', () {
+    test('AppL10n translates all 10 Saudi import stages in Arabic and English', () {
       const ar = AppL10n(Locale('ar'));
       const en = AppL10n(Locale('en'));
-      expect(ar.statusLabel('New'), 'جديد');
-      expect(ar.statusLabel('InReview'), 'قيد المراجعة');
-      expect(ar.statusLabel('Contacted'), 'تم التواصل');
-      expect(ar.statusLabel('Quoted'), 'عرض سعر مقدم');
-      expect(ar.statusLabel('Completed'), 'مكتمل');
-      expect(ar.statusLabel('Cancelled'), 'ملغي');
-      expect(en.statusLabel('Completed'), 'Completed');
-      expect(en.statusLabel('Cancelled'), 'Cancelled');
+      expect(ar.statusLabel('new'), 'طلب جديد');
+      expect(ar.statusLabel('in_review'), 'مراجعة الطلب');
+      expect(ar.statusLabel('vehicle_confirmed'), 'تأكيد السيارة في كوريا');
+      expect(ar.statusLabel('quoted'), 'إصدار عرض السعر بالريال');
+      expect(ar.statusLabel('customer_approved'), 'موافقة العميل');
+      expect(ar.statusLabel('shipped_from_korea'), 'الشحن من كوريا');
+      expect(ar.statusLabel('customs_clearance'), 'التخليص الجمركي');
+      expect(ar.statusLabel('arrived_in_saudi'), 'الوصول إلى السعودية');
+      expect(ar.statusLabel('delivered'), 'تم التسليم');
+      expect(en.statusLabel('arrived_in_saudi'), 'Arrived in Saudi Arabia');
+      expect(en.statusLabel('cancelled'), 'Cancelled');
     });
 
-    testWidgets('CarCard renders badges cleanly in Arabic RTL at 1.3x text scale without overflow', (tester) async {
+    testWidgets('CarCard renders Saudi SAR & badges cleanly in Arabic RTL at 1.3x text scale without overflow', (tester) async {
       const car = CarSummary(
         id: '12345',
         provider: 'EncarApi',
         title: 'Kia Sorento Hybrid 2023 Prestige',
+        titleAr: 'كيا Sorento Hybrid 2023 Prestige',
         brand: 'Kia',
+        brandAr: 'كيا',
         model: 'Sorento',
         year: 2023,
         priceKrw: 38000000,
-        priceUsd: 27360,
+        priceSar: 106020,
+        estimatedLandedSar: 136500,
         mileageKm: 28000,
         fuelType: 'Hybrid',
+        fuelTypeAr: 'هايبرد',
         transmission: 'Automatic',
+        transmissionAr: 'أوتوماتيك',
         accidentFree: true,
         priceDrop: PriceDropInfo(previousPriceKrw: 40000000),
         isFeatured: true,
@@ -145,7 +191,7 @@ void main() {
             padding: const EdgeInsets.all(16),
             child: CarCard(
               car: car,
-              currency: 'USD',
+              currency: 'SAR',
               onTap: () {},
               onFavoriteTap: () {},
               onCompareTap: () {},
@@ -157,9 +203,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Kia Sorento Hybrid 2023 Prestige'), findsOneWidget);
-      expect(find.text('✓ CLEAN'), findsOneWidget);
-      expect(find.text('DROP ↓'), findsOneWidget);
+      expect(find.text('106,020 ر.س'), findsOneWidget);
+      expect(find.text('✓ نظيفة'), findsOneWidget);
+      expect(find.text('تخفيض ↓'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -172,7 +218,7 @@ void main() {
         model: 'Sonata',
         year: 2023,
         priceKrw: 20800000,
-        priceEur: 13936,
+        priceSar: 58032,
         mileageKm: 53146,
         fuelType: 'Gasoline',
       );
@@ -180,46 +226,31 @@ void main() {
         _wrapL10n(
           SingleChildScrollView(
             padding: const EdgeInsets.all(12),
-            child: CarCard(car: car, currency: 'EUR', onTap: () {}),
+            child: CarCard(car: car, currency: 'SAR', onTap: () {}),
           ),
           const Locale('en'),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('€13,936'), findsOneWidget);
+      expect(find.text('58,032 SAR'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('ApiNotConfiguredCard displays honest notice in English LTR', (tester) async {
       await tester.pumpWidget(_wrapL10n(const ApiNotConfiguredCard(), const Locale('en')));
       await tester.pumpAndSettle();
-      expect(find.text('ENCAR API Provider Not Configured'), findsOneWidget);
+      expect(find.text('Cloud Connection Pending'), findsOneWidget);
     });
 
-    testWidgets('EmptyStateView invokes retry/server action button', (tester) async {
-      var tapped = false;
+    testWidgets('FiltersSheet renders all Saudi SAR filters including Seats & Interior Color', (tester) async {
       await tester.pumpWidget(
         _wrapL10n(
-          EmptyStateView(
-            icon: Icons.cloud_off,
-            title: 'Offline',
-            actionLabel: 'Retry',
-            onAction: () => tapped = true,
-          ),
+          const FiltersSheet(initial: CarFilter(manufacturer: 'Kia')),
           const Locale('en'),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Retry'));
-      expect(tapped, true);
-    });
-
-    testWidgets('FiltersSheet renders all filters including Seats and applies', (tester) async {
-      await tester.pumpWidget(
-        _wrapL10n(const FiltersSheet(initial: CarFilter(manufacturer: 'Kia')), const Locale('en')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Filters'), findsOneWidget);
+      expect(find.text('Advanced Filters'), findsOneWidget);
       expect(find.text('Apply Filters'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

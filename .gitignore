@@ -1,35 +1,20 @@
-﻿# Secrets & Env
+﻿# Secrets & Environment Files (NEVER commit real secrets)
 .env
 .env.*
 !.env.example
-appsettings.Local.json
-appsettings.Development.local.json
-secrets.json
+supabase/.env
+supabase/.temp/
 *.pfx
 *.p12
 *.jks
 *.keystore
 key.properties
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+firebase_options.dart
 
-# .NET
-bin/
-obj/
-*.user
-*.suo
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
-
-# Node / Next.js
-node_modules/
-.next/
-out/
-dist/
-*.tsbuildinfo
-
-# Flutter / Dart / Android
+# Flutter Mobile (mobile/)
 mobile/.dart_tool/
 mobile/.flutter-plugins
 mobile/.flutter-plugins-dependencies
@@ -42,12 +27,19 @@ mobile/android/local.properties
 mobile/android/app/debug/
 mobile/android/app/profile/
 mobile/android/app/release/
+
+# Flutter Web Admin Dashboard (admin_web/)
+admin_web/.dart_tool/
+admin_web/.flutter-plugins
+admin_web/.flutter-plugins-dependencies
+admin_web/.packages
+admin_web/.pub-cache/
+admin_web/.pub/
+admin_web/build/
+
+# IDE / OS / Logs / Binaries
 *.iml
-
-# Release binary excluded from git (keep docs/checksums)
-Release/*.apk
-
-# OS / Logs
 *.log
 .DS_Store
 Thumbs.db
+Release/*.apk

@@ -1,9 +1,9 @@
-import 'package:dio/dio.dart';
+import 'dart:async';
+import 'dart:io';
 import 'package:equatable/equatable.dart';
-import 'package:signalr_netcore/signalr_client.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/storage/secure_storage_service.dart';
 
 class ConversationEntity extends Equatable {
   final String id;
@@ -24,14 +24,14 @@ class ConversationEntity extends Equatable {
     this.unreadCount = 0,
   });
 
-  factory ConversationEntity.fromJson(Map<String, dynamic> j) => ConversationEntity(
+  factory ConversationEntity.fromMap(Map<String, dynamic> j) => ConversationEntity(
         id: (j['id'] ?? '').toString(),
-        carRequestId: j['carRequestId']?.toString(),
-        externalCarId: j['externalCarId']?.toString(),
-        carTitle: j['carTitle']?.toString(),
-        lastMessagePreview: j['lastMessagePreview']?.toString(),
-        lastMessageAt: (j['lastMessageAt'] ?? '').toString(),
-        unreadCount: (j['unreadByCustomerCount'] as num?)?.toInt() ?? 0,
+        carRequestId: j['car_request_id']?.toString(),
+        externalCarId: j['external_car_id']?.toString(),
+        carTitle: j['car_title']?.toString(),
+        lastMessagePreview: j['last_message_preview']?.toString(),
+        lastMessageAt: (j['last_message_at'] ?? '').toString(),
+        unreadCount: (j['unread_by_customer_count'] as num?)?.toInt() ?? 0,
       );
 
   @override
@@ -42,9 +42,8 @@ class ChatMessageEntity extends Equatable {
   final String id;
   final String conversationId;
   final String senderId;
-  final String senderName;
   final String senderRole;
-  final int messageType; // 0=Text, 1=Image
+  final String messageType; // text | image
   final String content;
   final String? imageUrl;
   final bool isRead;
@@ -54,7 +53,6 @@ class ChatMessageEntity extends Equatable {
     required this.id,
     required this.conversationId,
     required this.senderId,
-    required this.senderName,
     required this.senderRole,
     required this.messageType,
     required this.content,
@@ -63,50 +61,85 @@ class ChatMessageEntity extends Equatable {
     required this.createdAt,
   });
 
-  factory ChatMessageEntity.fromJson(Map<String, dynamic> j) => ChatMessageEntity(
+  factory ChatMessageEntity.fromMap(Map<String, dynamic> j) => ChatMessageEntity(
         id: (j['id'] ?? '').toString(),
-        conversationId: (j['conversationId'] ?? '').toString(),
-        senderId: (j['senderId'] ?? '').toString(),
-        senderName: (j['senderName'] ?? '').toString(),
-        senderRole: (j['senderRole'] ?? 'Customer').toString(),
-        messageType: (j['messageType'] as num?)?.toInt() ?? 0,
+        conversationId: (j['conversation_id'] ?? '').toString(),
+        senderId: (j['sender_id'] ?? '').toString(),
+        senderRole: (j['sender_role'] ?? 'customer').toString(),
+        messageType: (j['message_type'] ?? 'text').toString(),
         content: (j['content'] ?? '').toString(),
-        imageUrl: j['imageUrl']?.toString(),
-        isRead: j['isRead'] == true,
-        createdAt: (j['createdAt'] ?? '').toString(),
+        imageUrl: j['image_url']?.toString(),
+        isRead: j['is_read'] == true,
+        createdAt: (j['created_at'] ?? '').toString(),
       );
 
   @override
-  List<Object?> get props => [id, isRead];
+  List<Object?> get props => [id, isRead, content, imageUrl];
 }
 
 class ChatRepository {
   final ApiClient _api;
-  final SecureStorageService _storage;
-  HubConnection? _hub;
+  StreamSubscription<List<Map<String, dynamic>>>? _msgSub;
 
-  ChatRepository(this._api, this._storage);
+  ChatRepository(this._api);
 
   Future<(List<ConversationEntity>, AppFailure?)> listConversations() async {
+    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
+    if (uid == null) return (<ConversationEntity>[], null);
+
     try {
-      final res = await _api.dio.get('/api/chat/conversations');
-      final list = (res.data['data'] as List? ?? const [])
-          .map((e) => ConversationEntity.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
+      final rows = await _api.client
+          .from('chat_conversations')
+          .select()
+          .eq('customer_id', uid)
+          .order('last_message_at', ascending: false);
+      final list = rows.map<ConversationEntity>((r) => ConversationEntity.fromMap(r)).toList();
       return (list, null);
     } catch (e) {
       return (<ConversationEntity>[], _api.mapError(e));
     }
   }
 
-  Future<(ConversationEntity?, AppFailure?)> createOrGet({String? carRequestId, String? externalCarId, String? carTitle}) async {
+  Future<(ConversationEntity?, AppFailure?)> createOrGet({
+    String? carRequestId,
+    String? externalCarId,
+    String? carTitle,
+  }) async {
+    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
+    if (uid == null) {
+      return (null, const AppFailure(code: 'UNAUTHORIZED', message: 'Sign in required'));
+    }
+
     try {
-      final res = await _api.dio.post('/api/chat/conversations', data: {
-        'carRequestId': carRequestId,
-        'externalCarId': externalCarId,
-        'carTitle': carTitle,
-      });
-      return (ConversationEntity.fromJson(Map<String, dynamic>.from(res.data['data'] as Map)), null);
+      if (carRequestId != null && carRequestId.isNotEmpty) {
+        final existing = await _api.client
+            .from('chat_conversations')
+            .select()
+            .eq('customer_id', uid)
+            .eq('car_request_id', carRequestId)
+            .maybeSingle();
+        if (existing != null) return (ConversationEntity.fromMap(existing), null);
+      } else if (externalCarId != null && externalCarId.isNotEmpty) {
+        final existing = await _api.client
+            .from('chat_conversations')
+            .select()
+            .eq('customer_id', uid)
+            .eq('external_car_id', externalCarId)
+            .maybeSingle();
+        if (existing != null) return (ConversationEntity.fromMap(existing), null);
+      }
+
+      final inserted = await _api.client
+          .from('chat_conversations')
+          .insert({
+            'customer_id': uid,
+            'car_request_id': ?carRequestId,
+            'external_car_id': ?externalCarId,
+            'car_title': ?carTitle,
+          })
+          .select()
+          .single();
+      return (ConversationEntity.fromMap(inserted), null);
     } catch (e) {
       return (null, _api.mapError(e));
     }
@@ -114,11 +147,15 @@ class ChatRepository {
 
   Future<(List<ChatMessageEntity>, AppFailure?)> getMessages(String conversationId) async {
     try {
-      final res = await _api.dio.get('/api/chat/conversations/$conversationId/messages');
-      final list = (res.data['data'] as List? ?? const [])
-          .map((e) => ChatMessageEntity.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-      return (list, null);
+      final rows = await _api.client
+          .from('chat_messages')
+          .select()
+          .eq('conversation_id', conversationId)
+          .order('created_at', ascending: true);
+      return (
+        rows.map<ChatMessageEntity>((r) => ChatMessageEntity.fromMap(r)).toList(),
+        null,
+      );
     } catch (e) {
       return (<ChatMessageEntity>[], _api.mapError(e));
     }
@@ -127,68 +164,84 @@ class ChatRepository {
   Future<(ChatMessageEntity?, AppFailure?)> sendMessage({
     required String conversationId,
     required String content,
-    int messageType = 0,
+    String messageType = 'text',
     String? imageUrl,
   }) async {
+    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
+    if (uid == null) {
+      return (null, const AppFailure(code: 'UNAUTHORIZED', message: 'Sign in required'));
+    }
+
     try {
-      final res = await _api.dio.post('/api/chat/messages', data: {
-        'conversationId': conversationId,
-        'content': content,
-        'messageType': messageType,
-        'imageUrl': imageUrl,
-      });
-      return (ChatMessageEntity.fromJson(Map<String, dynamic>.from(res.data['data'] as Map)), null);
+      final inserted = await _api.client
+          .from('chat_messages')
+          .insert({
+            'conversation_id': conversationId,
+            'sender_id': uid,
+            'sender_role': 'customer',
+            'message_type': messageType,
+            'content': content.trim(),
+            'image_url': ?imageUrl,
+          })
+          .select()
+          .single();
+      return (ChatMessageEntity.fromMap(inserted), null);
     } catch (e) {
       return (null, _api.mapError(e));
     }
   }
 
   Future<(String?, AppFailure?)> uploadImage(String filePath) async {
+    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
+    if (uid == null) {
+      return (null, const AppFailure(code: 'UNAUTHORIZED', message: 'Sign in required'));
+    }
+
     try {
-      final form = FormData.fromMap({'file': await MultipartFile.fromFile(filePath)});
-      final res = await _api.dio.post('/api/chat/upload-image', data: form);
-      return (res.data['data']['url']?.toString(), null);
+      final file = File(filePath);
+      final bytes = await file.readAsBytes();
+      final name = filePath.split(Platform.pathSeparator).last.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final storagePath = '$uid/${DateTime.now().millisecondsSinceEpoch}_$name';
+      await _api.client.storage.from('chat-attachments').uploadBinary(
+            storagePath,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+          );
+      final url = _api.client.storage.from('chat-attachments').getPublicUrl(storagePath);
+      return (url, null);
     } catch (e) {
       return (null, _api.mapError(e));
     }
   }
 
   Future<void> markRead(String conversationId) async {
+    if (!_api.isInitialized) return;
     try {
-      await _api.dio.post('/api/chat/conversations/$conversationId/read');
+      await _api.client.rpc(
+        'mark_conversation_read',
+        params: {'p_conversation_id': conversationId},
+      );
     } catch (_) {}
   }
 
-  Future<void> connectHub(String conversationId, void Function(ChatMessageEntity) onMessage) async {
-    try {
-      final token = await _storage.getToken();
-      if (token == null || token.isEmpty) return;
-      await disconnectHub();
-      _hub = HubConnectionBuilder()
-          .withUrl(
-            '${_api.baseUrl}/hubs/chat',
-            options: HttpConnectionOptions(accessTokenFactory: () async => token),
-          )
-          .withAutomaticReconnect()
-          .build();
-
-      _hub!.on('ReceiveMessage', (args) {
-        if (args != null && args.isNotEmpty && args.first is Map) {
-          onMessage(ChatMessageEntity.fromJson(Map<String, dynamic>.from(args.first as Map)));
-        }
-      });
-
-      await _hub!.start();
-      await _hub!.invoke('JoinConversation', args: [conversationId]);
-    } catch (_) {
-      // Fallback remains REST send/refresh seamlessly
-    }
+  Future<void> subscribeRealtime(
+    String conversationId,
+    void Function(List<ChatMessageEntity>) onSnapshot,
+  ) async {
+    await unsubscribeRealtime();
+    if (!_api.isInitialized) return;
+    _msgSub = _api.client
+        .from('chat_messages')
+        .stream(primaryKey: ['id'])
+        .eq('conversation_id', conversationId)
+        .order('created_at', ascending: true)
+        .listen((rows) {
+          onSnapshot(rows.map<ChatMessageEntity>((r) => ChatMessageEntity.fromMap(r)).toList());
+        });
   }
 
-  Future<void> disconnectHub() async {
-    try {
-      await _hub?.stop();
-    } catch (_) {}
-    _hub = null;
+  Future<void> unsubscribeRealtime() async {
+    await _msgSub?.cancel();
+    _msgSub = null;
   }
 }

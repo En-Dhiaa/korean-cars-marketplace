@@ -25,15 +25,23 @@ class CarsListingPage extends StatefulWidget {
 
 class _CarsListingPageState extends State<CarsListingPage> {
   final _scrollCtrl = ScrollController();
-  late final TextEditingController _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+  late final TextEditingController _searchCtrl =
+      TextEditingController(text: widget.initialQuery ?? '');
   List<String> _history = const [];
 
   @override
   void initState() {
     super.initState();
-    final lang = context.read<SettingsCubit>().state.locale.languageCode;
-    final filter = CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand);
-    context.read<CarsListCubit>().search(filter, lang: lang);
+    final cubit = context.read<CarsListCubit>();
+    final hasParams =
+        (widget.initialQuery?.isNotEmpty == true) || (widget.initialBrand?.isNotEmpty == true);
+    if (hasParams || cubit.state.cars.isEmpty) {
+      final lang = context.read<SettingsCubit>().state.locale.languageCode;
+      cubit.search(
+        CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand),
+        lang: lang,
+      );
+    }
     _scrollCtrl.addListener(_onScroll);
     _loadHistory();
   }
@@ -41,10 +49,14 @@ class _CarsListingPageState extends State<CarsListingPage> {
   @override
   void didUpdateWidget(covariant CarsListingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialQuery != widget.initialQuery || oldWidget.initialBrand != widget.initialBrand) {
+    if (oldWidget.initialQuery != widget.initialQuery ||
+        oldWidget.initialBrand != widget.initialBrand) {
       _searchCtrl.text = widget.initialQuery ?? '';
       final lang = context.read<SettingsCubit>().state.locale.languageCode;
-      context.read<CarsListCubit>().search(CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand), lang: lang);
+      context.read<CarsListCubit>().search(
+            CarFilter(q: widget.initialQuery, manufacturer: widget.initialBrand),
+            lang: lang,
+          );
     }
   }
 
@@ -79,22 +91,31 @@ class _CarsListingPageState extends State<CarsListingPage> {
       appBar: AppBar(
         title: Text(l10n.navCars),
         actions: [
+          IconButton(
+            tooltip: l10n.savedSearches,
+            icon: const Icon(Icons.saved_search_rounded),
+            onPressed: () => context.push('/saved-searches'),
+          ),
           if (compareState.cars.isNotEmpty)
             IconButton(
-              icon: Badge(label: Text('${compareState.cars.length}'), child: const Icon(Icons.compare_arrows_rounded)),
+              icon: Badge(
+                label: Text('${compareState.cars.length}'),
+                child: const Icon(Icons.compare_arrows_rounded),
+              ),
               onPressed: () => context.push('/compare'),
             ),
           IconButton(
             icon: const Icon(Icons.tune_rounded),
             onPressed: () async {
-              final current = context.read<CarsListCubit>().state.filter;
+              final cubit = context.read<CarsListCubit>();
+              final current = cubit.state.filter;
               final next = await showModalBottomSheet<CarFilter>(
                 context: context,
                 isScrollControlled: true,
                 builder: (_) => FiltersSheet(initial: current),
               );
               if (next != null && mounted) {
-                context.read<CarsListCubit>().search(next, lang: settings.locale.languageCode);
+                cubit.search(next, lang: settings.locale.languageCode);
               }
             },
           ),
@@ -103,13 +124,15 @@ class _CarsListingPageState extends State<CarsListingPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
             child: TextField(
               controller: _searchCtrl,
               textInputAction: TextInputAction.search,
               onSubmitted: (v) {
                 final cur = context.read<CarsListCubit>().state.filter;
-                context.read<CarsListCubit>().search(cur.copyWith(q: v.trim()), lang: settings.locale.languageCode);
+                context
+                    .read<CarsListCubit>()
+                    .search(cur.copyWith(q: v.trim()), lang: settings.locale.languageCode);
               },
               decoration: InputDecoration(
                 hintText: l10n.searchHint,
@@ -118,15 +141,74 @@ class _CarsListingPageState extends State<CarsListingPage> {
                   icon: const Icon(Icons.clear_rounded),
                   onPressed: () {
                     _searchCtrl.clear();
-                    context.read<CarsListCubit>().search(const CarFilter(), lang: settings.locale.languageCode);
+                    context
+                        .read<CarsListCubit>()
+                        .search(const CarFilter(), lang: settings.locale.languageCode);
                   },
                 ),
               ),
             ),
           ),
+          // Active Selected Filter Chips + Save Search & Smart Alert Button
+          BlocBuilder<CarsListCubit, CarsListState>(
+            builder: (context, state) {
+              final f = state.filter;
+              final chips = <String>[
+                if (f.manufacturer != null) f.manufacturer!,
+                if (f.model != null) f.model!,
+                if (f.yearFrom != null || f.yearTo != null)
+                  '${f.yearFrom ?? '*'}–${f.yearTo ?? '*'}',
+                if (f.priceFromSar != null || f.priceToSar != null)
+                  '${f.priceFromSar?.round() ?? 0}–${f.priceToSar?.round() ?? '∞'} SAR',
+                if (f.fuel != null) f.fuel!,
+                if (f.bodyType != null) f.bodyType!,
+                if (f.color != null) f.color!,
+                if (f.interiorColor != null) 'Int: ${f.interiorColor}',
+              ];
+              if (chips.isEmpty && (f.q == null || f.q!.isEmpty)) {
+                return const SizedBox.shrink();
+              }
+              return SizedBox(
+                height: 42,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.notifications_active_outlined, size: 16),
+                      label: Text(
+                        l10n.saveSearch,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () => _promptSaveSearch(context, f),
+                    ),
+                    const SizedBox(width: 8),
+                    ...chips.map(
+                      (label) => Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(label, style: const TextStyle(fontSize: 11.5)),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        context
+                            .read<CarsListCubit>()
+                            .search(const CarFilter(), lang: settings.locale.languageCode);
+                      },
+                      child: Text(l10n.reset),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
           if (_history.isNotEmpty)
             SizedBox(
-              height: 40,
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -139,7 +221,9 @@ class _CarsListingPageState extends State<CarsListingPage> {
                         label: Text(h, style: const TextStyle(fontSize: 12)),
                         onPressed: () {
                           _searchCtrl.text = h;
-                          context.read<CarsListCubit>().search(CarFilter(q: h), lang: settings.locale.languageCode);
+                          context
+                              .read<CarsListCubit>()
+                              .search(CarFilter(q: h), lang: settings.locale.languageCode);
                         },
                       ),
                     ),
@@ -159,28 +243,29 @@ class _CarsListingPageState extends State<CarsListingPage> {
             child: BlocBuilder<CarsListCubit, CarsListState>(
               builder: (context, state) {
                 if (state.loading) {
-                  return const Padding(padding: EdgeInsets.all(16), child: CarListSkeleton(count: 4));
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CarListSkeleton(count: 4),
+                  );
                 }
                 if (state.failure != null) {
                   if (state.failure!.isApiKeyMissing) {
                     return SingleChildScrollView(
                       child: ApiNotConfiguredCard(
                         customNotice: state.failure!.message,
-                        onRetry: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                        onRetry: () => context
+                            .read<CarsListCubit>()
+                            .search(state.filter, lang: settings.locale.languageCode),
                       ),
                     );
                   }
                   return EmptyStateView(
                     icon: Icons.error_outline_rounded,
                     title: state.failure!.message,
-                    actionLabel: state.failure!.isNetworkError ? l10n.serverUrl : l10n.retry,
-                    onAction: () {
-                      if (state.failure!.isNetworkError) {
-                        context.go('/profile');
-                      } else {
-                        context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode);
-                      }
-                    },
+                    actionLabel: l10n.retry,
+                    onAction: () => context
+                        .read<CarsListCubit>()
+                        .search(state.filter, lang: settings.locale.languageCode),
                   );
                 }
                 if (state.cars.isEmpty) {
@@ -190,21 +275,30 @@ class _CarsListingPageState extends State<CarsListingPage> {
                     actionLabel: l10n.reset,
                     onAction: () {
                       _searchCtrl.clear();
-                      context.read<CarsListCubit>().search(const CarFilter(), lang: settings.locale.languageCode);
+                      context
+                          .read<CarsListCubit>()
+                          .search(const CarFilter(), lang: settings.locale.languageCode);
                     },
                   );
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () => context.read<CarsListCubit>().search(state.filter, lang: settings.locale.languageCode),
+                  onRefresh: () => context
+                      .read<CarsListCubit>()
+                      .search(state.filter, lang: settings.locale.languageCode),
                   child: ListView.separated(
                     controller: _scrollCtrl,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
                     itemCount: state.cars.length + (state.loadingMore ? 1 : 0),
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
                     itemBuilder: (_, i) {
                       if (i >= state.cars.length) {
-                        return const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()));
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(12),
+                            child: CircularProgressIndicator(),
+                          ),
+                        );
                       }
                       final car = state.cars[i];
                       return CarCard(
@@ -231,5 +325,64 @@ class _CarsListingPageState extends State<CarsListingPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _promptSaveSearch(BuildContext context, CarFilter filter) async {
+    if (!context.read<AuthCubit>().state.isAuthenticated) {
+      context.push('/login');
+      return;
+    }
+    final l10n = AppL10n.of(context);
+    final defaultTitle = [
+      filter.manufacturer,
+      filter.model,
+      filter.q,
+    ].where((e) => e != null && e.isNotEmpty).join(' ');
+    final titleCtrl = TextEditingController(
+      text: defaultTitle.isEmpty ? (l10n.isAr ? 'بحث محفوظ' : 'Saved Search') : defaultTitle,
+    );
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(l10n.saveSearch),
+        content: TextField(
+          controller: titleCtrl,
+          decoration: InputDecoration(
+            labelText: l10n.isAr ? 'اسم التنبيه (مثال: سوناتا 2022-2025)' : 'Alert Name',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true && context.mounted) {
+      final err = await sl<CarsRepository>().createSavedSearch(
+        title: titleCtrl.text,
+        filter: filter,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              err == null
+                  ? (l10n.isAr
+                      ? 'تم حفظ البحث وتفعيل التنبيهات الذكية!'
+                      : 'Search saved with smart push alerts!')
+                  : err.message,
+            ),
+          ),
+        );
+      }
+    }
   }
 }

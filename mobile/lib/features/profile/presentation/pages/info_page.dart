@@ -20,22 +20,30 @@ class InfoPage extends StatelessWidget {
       body = l10n.isAr ? cfg.privacyPolicyAr : cfg.privacyPolicyEn;
       if (body.isEmpty) {
         body = l10n.isAr
-            ? 'نلتزم بحماية بيانات المستخدمين وعدم مشاركتها مع أي طرف ثالث إلا لغرض تنفيذ طلب الاستيراد.'
-            : 'We protect your personal data and never share it with third parties except to fulfill your import request.';
+            ? 'تلتزم منصة كوريانا بحماية خصوصية عملائها في المملكة العربية السعودية. نحفظ فقط البيانات الأساسية اللازمة لإدارة حسابك وطلبات استيراد السيارات والمفضلة والمحادثات، ولا نطلب أي صلاحيات غير ضرورية من حساب Google، ولا نشارك بياناتك مع أي طرف ثالث.'
+            : 'Koryana protects customer privacy in the Kingdom of Saudi Arabia. We store only essential account, favorite, chat, and vehicle import order data, request no unnecessary Google permissions, and never sell personal data.';
       }
     } else if (type == 'terms') {
       title = l10n.termsOfUse;
       body = l10n.isAr ? cfg.termsAr : cfg.termsEn;
       if (body.isEmpty) {
         body = l10n.isAr
-            ? 'الأسعار بالعملات الأجنبية تقريبية ولا تشمل الشحن أو الجمارك حتى يصدر عرض السعر الرسمي.'
-            : 'Converted prices are approximate and exclude shipping/customs until confirmed by admin quote.';
+            ? 'تُعرض بيانات السيارات الكورية مباشرة من السوق الكوري عبر مزود البيانات المعتمد، وتُحتسب الأسعار بالريال السعودي وفق سعر الصرف المعلن وتقديرات الجمارك وضريبة القيمة المضافة 15% والشحن إلى موانئ المملكة العربية السعودية. التقديرات استرشادية وتُعتمد رسمياً بعرض السعر الصادر من إدارة كوريانا.'
+            : 'Korean vehicle listings are sourced live and converted to Saudi Riyals (SAR) using the published exchange rate and indicative Saudi customs, 15% VAT, and freight rules. Calculator figures are estimates until confirmed by an official Koryana quote.';
       }
     } else {
       title = l10n.aboutApp;
       body = l10n.isAr
-          ? '${l10n.appName} — الإصدار ${AppConfig.appVersion}\nمنصة مستقلة لاستعراض السيارات الكورية المستعملة وطلب استيرادها إلى اليمن.\nالمعرف: ${AppConfig.packageId}\nالمصدر: مزود ENCAR API مستقل (${cfg.activeProvider}).'
-          : '${l10n.appName} — Version ${AppConfig.appVersion}\nIndependent Korean used car marketplace for Yemen import orders.\nPackage: ${AppConfig.packageId}\nData Provider: ${cfg.activeProvider}.';
+          ? '${l10n.appName} — الإصدار ${AppConfig.appVersion}\n'
+              'منصة متخصصة لاستعراض السيارات الكورية الحية وطلب استيرادها إلى المملكة العربية السعودية 🇸🇦، بالإضافة إلى قسم المعرض السعودي المحلي.\n'
+              'العملة الأساسية: الريال السعودي (SAR).\n'
+              'البنية السحابية: Flutter + Supabase Cloud + Supabase Edge Functions + Firebase FCM.\n'
+              'معرف التطبيق: ${AppConfig.packageId}'
+          : '${l10n.appName} — Version ${AppConfig.appVersion}\n'
+              'Dedicated Korean vehicle marketplace and import platform for the Kingdom of Saudi Arabia 🇸🇦, plus Local Saudi Showroom inventory.\n'
+              'Default Currency: Saudi Riyal (SAR).\n'
+              'Cloud Architecture: Flutter + Supabase Cloud + Edge Functions + Firebase FCM.\n'
+              'Package ID: ${AppConfig.packageId}';
     }
 
     return Scaffold(

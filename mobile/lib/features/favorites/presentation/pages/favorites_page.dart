@@ -41,7 +41,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
           : BlocBuilder<FavoritesCubit, FavoritesState>(
               builder: (context, state) {
                 if (state.loading && state.items.isEmpty) {
-                  return const Padding(padding: EdgeInsets.all(16), child: CarListSkeleton(count: 3));
+                  return const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CarListSkeleton(count: 3),
+                  );
                 }
                 if (state.items.isEmpty) {
                   return EmptyStateView(
@@ -54,9 +57,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 return RefreshIndicator(
                   onRefresh: () => context.read<FavoritesCubit>().load(),
                   child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 108),
                     itemCount: state.items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
                     itemBuilder: (_, i) {
                       final car = state.items[i];
                       return CarCard(

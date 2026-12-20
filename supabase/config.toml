@@ -1,0 +1,27 @@
+project_id = "koryana-saudi-cars"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "https://admin.koryana.sa"
+additional_redirect_urls = [
+  "com.koreanmarketplace.koreaauto://login-callback/",
+  "http://localhost:3000"
+]
+jwt_expiry = 3600
+enable_signup = true
+
+[functions.encar-catalog]
+verify_jwt = false
+
+[functions.push-dispatch]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

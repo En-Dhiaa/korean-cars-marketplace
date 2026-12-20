@@ -13,7 +13,6 @@ class EditProfilePage extends StatefulWidget {
 class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController _name;
   late final TextEditingController _phone;
-  final _curPass = TextEditingController();
   final _newPass = TextEditingController();
   late String _lang;
 
@@ -30,7 +29,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
   void dispose() {
     _name.dispose();
     _phone.dispose();
-    _curPass.dispose();
     _newPass.dispose();
     super.dispose();
   }
@@ -54,11 +52,27 @@ class _EditProfilePageState extends State<EditProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l10n.isAr ? 'البيانات الشخصية' : 'Personal Details', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(
+                l10n.isAr ? 'البيانات الشخصية' : 'Personal Details',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: _name, decoration: InputDecoration(labelText: l10n.fullName, prefixIcon: const Icon(Icons.person_outline))),
+              TextField(
+                controller: _name,
+                decoration: InputDecoration(
+                  labelText: l10n.fullName,
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: l10n.phone, prefixIcon: const Icon(Icons.phone_outlined))),
+              TextField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: l10n.phone,
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                ),
+              ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: _lang,
@@ -76,13 +90,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 onPressed: state.loading
                     ? null
                     : () async {
+                        final settingsCubit = context.read<SettingsCubit>();
                         final ok = await context.read<AuthCubit>().updateProfile(
                               fullName: _name.text.trim(),
                               phoneNumber: _phone.text.trim(),
                               preferredLanguage: _lang,
                             );
                         if (ok && context.mounted) {
-                          await context.read<SettingsCubit>().setLanguage(_lang);
+                          await settingsCubit.setLanguage(_lang);
                         }
                       },
                 child: Text(l10n.save),
@@ -90,23 +105,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
               const SizedBox(height: 28),
               const Divider(),
               const SizedBox(height: 16),
-              Text(l10n.isAr ? 'تغيير كلمة المرور' : 'Change Password', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text(
+                l10n.isAr ? 'تحديث كلمة المرور' : 'Update Password',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 12),
-              TextField(controller: _curPass, obscureText: true, decoration: InputDecoration(labelText: l10n.isAr ? 'كلمة المرور الحالية' : 'Current Password', prefixIcon: const Icon(Icons.lock_outline))),
-              const SizedBox(height: 12),
-              TextField(controller: _newPass, obscureText: true, decoration: InputDecoration(labelText: l10n.isAr ? 'كلمة المرور الجديدة' : 'New Password', prefixIcon: const Icon(Icons.lock_reset_rounded))),
+              TextField(
+                controller: _newPass,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: l10n.isAr ? 'كلمة المرور الجديدة (8+ أحرف)' : 'New Password (8+ chars)',
+                  prefixIcon: const Icon(Icons.lock_reset_rounded),
+                ),
+              ),
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: state.loading
                     ? null
                     : () async {
-                        final ok = await context.read<AuthCubit>().changePassword(_curPass.text, _newPass.text);
-                        if (ok) {
-                          _curPass.clear();
-                          _newPass.clear();
-                        }
+                        if (_newPass.text.length < 8) return;
+                        final ok = await context.read<AuthCubit>().changePassword(_newPass.text);
+                        if (ok) _newPass.clear();
                       },
-                child: Text(l10n.isAr ? 'تحديث كلمة المرور' : 'Update Password'),
+                child: Text(l10n.isAr ? 'حفظ كلمة المرور الجديدة' : 'Save New Password'),
               ),
             ],
           ),

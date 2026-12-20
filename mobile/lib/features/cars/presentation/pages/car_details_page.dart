@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/l10n/app_localizations.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/price_formatter.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -28,6 +30,19 @@ class CarDetailsPage extends StatefulWidget {
 
 class _CarDetailsPageState extends State<CarDetailsPage> {
   int _photoIndex = 0;
+  String? _overrideBodyCategory;
+
+  static const _saudiCitiesAr = [
+    'الرياض',
+    'جدة',
+    'الدمام',
+    'مكة المكرمة',
+    'المدينة المنورة',
+    'الخبر',
+    'أبها',
+    'تبوك',
+    'القصيم',
+  ];
 
   @override
   void initState() {
@@ -39,13 +54,14 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
+    final isAr = l10n.isAr;
     final settings = context.watch<SettingsCubit>().state;
     final favState = context.watch<FavoritesCubit>().state;
     final compareState = context.watch<CompareCubit>().state;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.isAr ? 'تفاصيل السيارة' : 'Car Details'),
+        title: Text(isAr ? 'تفاصيل السيارة' : 'Vehicle Details'),
       ),
       body: BlocBuilder<CarDetailsCubit, CarDetailsState>(
         builder: (context, state) {
@@ -54,7 +70,10 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
           }
           if (state.failure != null) {
             if (state.failure!.isSoldOrRemoved) {
-              return EmptyStateView(icon: Icons.do_not_disturb_alt_rounded, title: l10n.soldOrRemoved);
+              return EmptyStateView(
+                icon: Icons.do_not_disturb_alt_rounded,
+                title: l10n.soldOrRemoved,
+              );
             }
             if (state.failure!.isApiKeyMissing) {
               return ApiNotConfiguredCard(customNotice: state.failure!.message);
@@ -63,7 +82,9 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
               icon: Icons.error_outline_rounded,
               title: state.failure!.message,
               actionLabel: l10n.retry,
-              onAction: () => context.read<CarDetailsCubit>().load(widget.carId, lang: settings.locale.languageCode),
+              onAction: () => context
+                  .read<CarDetailsCubit>()
+                  .load(widget.carId, lang: settings.locale.languageCode),
             );
           }
 
@@ -75,17 +96,43 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
               : (car.thumbnailUrl != null ? [car.thumbnailUrl!] : <String>[]);
           final isFav = favState.isFavorite(car.id) || car.isFavorite;
 
+          final cfg = settings.publicConfig;
+          final importBreakdown = (_overrideBodyCategory != null || car.importCost == null)
+              ? SaudiImportBreakdown.calculateLocal(
+                  priceKrw: car.priceKrw,
+                  explicitSar: car.priceSar,
+                  bodyType: _overrideBodyCategory ?? car.bodyType,
+                  krwToSarRate: cfg.krwToSarRate,
+                  updatedAt: cfg.exchangeRateUpdatedAt,
+                  shippingSedanSar: cfg.shippingSedanSar,
+                  shippingSuvSar: cfg.shippingSuvSar,
+                  customsPercent: cfg.customsDutyPercent,
+                  vatPercent: cfg.vatPercent,
+                  clearanceSar: cfg.clearanceFeeSar,
+                  additionalSar: cfg.additionalFeesSar,
+                  serviceMarginEnabled: cfg.serviceMarginEnabled,
+                  serviceFixedSar: cfg.serviceFeeFixedSar,
+                )
+              : car.importCost!;
+
           return Column(
             children: [
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    // Photo gallery with pinch-zoom preview on tap
+                    // HD Photo Gallery with Pinch-to-Zoom
                     AspectRatio(
                       aspectRatio: 16 / 10,
                       child: photos.isEmpty
-                          ? Container(color: Colors.grey.shade200, child: const Icon(Icons.directions_car_rounded, size: 64))
+                          ? Container(
+                              color: AppTheme.midnightSurface,
+                              child: const Icon(
+                                Icons.directions_car_rounded,
+                                size: 64,
+                                color: Colors.white54,
+                              ),
+                            )
                           : Stack(
                               children: [
                                 PageView.builder(
@@ -105,9 +152,22 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                                   bottom: 10,
                                   end: 12,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
-                                    child: Text('${_photoIndex + 1} / ${photos.length}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Text(
+                                      '${_photoIndex + 1} / ${photos.length}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -123,9 +183,14 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                             Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(12)),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               child: Text(
-                                l10n.isAr ? 'بيانات مخزنة مؤقتاً — تعذر تحديث السعر اللحظي.' : 'Cached listing — live refresh temporarily unavailable.',
+                                isAr
+                                    ? 'بيانات مخزنة مؤقتاً — تعذر التحديث اللحظي من المصدر.'
+                                    : 'Cached listing — live upstream refresh temporarily unavailable.',
                                 style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
                               ),
                             ),
@@ -136,72 +201,284 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(car.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                                    Text(
+                                      car.localizedTitle(isAr),
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
-                                    Text('${l10n.listingId}: #${car.id}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                                    Text(
+                                      '${l10n.listingId}: #${car.id} • ${car.listingStatus}',
+                                      style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                                    ),
                                   ],
                                 ),
                               ),
                               IconButton(
-                                icon: Icon(isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: isFav ? const Color(0xFFE11D48) : null),
+                                tooltip: l10n.shareCar,
+                                icon: const Icon(Icons.share_outlined),
+                                onPressed: () {
+                                  final shareText =
+                                      '${car.localizedTitle(isAr)}\n'
+                                      '${PriceFormatter.formatSar(car.priceSar, isAr: isAr)}\n'
+                                      '${car.listingUrl ?? ""}';
+                                  SharePlus.instance.share(ShareParams(text: shareText.trim()));
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  color: isFav ? const Color(0xFFE11D48) : null,
+                                ),
                                 onPressed: () {
                                   if (!context.read<AuthCubit>().state.isAuthenticated) {
                                     context.push('/login');
                                     return;
                                   }
+                                  HapticFeedback.lightImpact();
                                   context.read<FavoritesCubit>().toggle(car);
                                 },
                               ),
                               IconButton(
-                                icon: Icon(Icons.compare_arrows_rounded, color: compareState.contains(car.id) ? Theme.of(context).colorScheme.primary : null),
+                                icon: Icon(
+                                  Icons.compare_arrows_rounded,
+                                  color: compareState.contains(car.id)
+                                      ? Theme.of(context).colorScheme.primary
+                                      : null,
+                                ),
                                 onPressed: () {
                                   context.read<CompareCubit>().toggle(car);
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(l10n.isAr ? 'تم تحديث قائمة المقارنة' : 'Comparison list updated')),
+                                    SnackBar(
+                                      content: Text(
+                                        isAr ? 'تم تحديث قائمة المقارنة' : 'Comparison list updated',
+                                      ),
+                                    ),
                                   );
                                 },
                               ),
                             ],
                           ),
                           const SizedBox(height: 12),
+
+                          // Primary Saudi SAR Price + Original KRW + Exchange Rate Timestamp
                           Text(
                             PriceFormatter.formatPrimary(
                               currency: settings.currency,
+                              isAr: isAr,
+                              sar: car.priceSar,
                               krw: car.priceKrw,
                               usd: car.priceUsd,
                               eur: car.priceEur,
-                              yer: car.priceYer,
+                              krwToSarRate: car.exchangeRateKrwToSar,
                             ),
-                            style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary),
+                            style: TextStyle(
+                              fontSize: 27,
+                              fontWeight: FontWeight.w900,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
                           ),
-                          Text('${PriceFormatter.formatKrw(car.priceKrw)} • ${l10n.approxNote}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${PriceFormatter.formatKrw(car.priceKrw)} • '
+                            '1 KRW = ${car.exchangeRateKrwToSar.toStringAsFixed(6)} SAR '
+                            '(${car.exchangeRateUpdatedAt.split('T').first})',
+                            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade500),
+                          ),
                           const SizedBox(height: 18),
 
-                          // Key specs grid (only shows non-null verified fields!)
+                          // Saudi Import Cost Calculator Card
+                          if (importBreakdown.vehiclePriceSar > 0) ...[
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            l10n.importCalculatorTitle,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                        SegmentedButton<String>(
+                                          segments: [
+                                            ButtonSegment(
+                                              value: 'Sedan',
+                                              label: Text(isAr ? 'سيدان' : 'Sedan'),
+                                            ),
+                                            ButtonSegment(
+                                              value: 'SUV',
+                                              label: const Text('SUV'),
+                                            ),
+                                          ],
+                                          selected: {
+                                            (_overrideBodyCategory ??
+                                                        (car.bodyType?.toUpperCase().contains('SUV') ==
+                                                                true
+                                                            ? 'SUV'
+                                                            : 'Sedan')) ==
+                                                    'SUV'
+                                                ? 'SUV'
+                                                : 'Sedan',
+                                          },
+                                          onSelectionChanged: (sel) {
+                                            setState(() => _overrideBodyCategory = sel.first);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    const Divider(height: 20),
+                                    _calcRow(
+                                      isAr ? 'سعر السيارة في كوريا' : 'Vehicle Price in Korea',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.vehiclePriceSar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    _calcRow(
+                                      isAr
+                                          ? 'الشحن البحري إلى موانئ السعودية'
+                                          : 'Sea Freight to Saudi Port',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.shippingFeeSar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    _calcRow(
+                                      isAr
+                                          ? 'الرسوم الجمركية (${importBreakdown.customsDutyPercent.toStringAsFixed(0)}%)'
+                                          : 'Customs Duty (${importBreakdown.customsDutyPercent.toStringAsFixed(0)}%)',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.customsDutySar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    _calcRow(
+                                      isAr
+                                          ? 'ضريبة القيمة المضافة السعودية (${importBreakdown.vatPercent.toStringAsFixed(0)}%)'
+                                          : 'Saudi VAT (${importBreakdown.vatPercent.toStringAsFixed(0)}%)',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.vatSar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    _calcRow(
+                                      isAr ? 'التخليص الجمركي والميناء' : 'Customs Clearance',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.clearanceFeeSar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    _calcRow(
+                                      isAr ? 'مطابقة SASO والفحص والمناولة' : 'SASO & Inspection',
+                                      PriceFormatter.formatSar(
+                                        importBreakdown.additionalFeesSar,
+                                        isAr: isAr,
+                                      ),
+                                    ),
+                                    if (importBreakdown.serviceMarginApplied)
+                                      _calcRow(
+                                        isAr ? 'عمولة خدمة كوريانا' : 'Koryana Service Fee',
+                                        PriceFormatter.formatSar(
+                                          importBreakdown.serviceMarginSar,
+                                          isAr: isAr,
+                                        ),
+                                      ),
+                                    const Divider(height: 18),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          isAr
+                                              ? 'الإجمالي التقديري واصل السعودية'
+                                              : 'Estimated Total Landed (SA)',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 14.5,
+                                          ),
+                                        ),
+                                        Text(
+                                          PriceFormatter.formatSar(
+                                            importBreakdown.totalEstimatedLandedSar,
+                                            isAr: isAr,
+                                          ),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 18,
+                                            color: AppTheme.primaryEmerald,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      isAr
+                                          ? importBreakdown.disclaimerAr
+                                          : importBreakdown.disclaimerEn,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.grey.shade500,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+
+                          // Verified Vehicle Specifications (strictly non-null source fields only!)
                           Wrap(
                             spacing: 10,
                             runSpacing: 10,
                             children: [
                               if (car.year != null) _specTile(l10n.year, '${car.year}'),
-                              if (car.mileageKm != null) _specTile(l10n.mileage, PriceFormatter.formatMileage(car.mileageKm)),
-                              if (car.fuelType != null) _specTile(l10n.fuel, car.fuelType!),
-                              if (car.transmission != null) _specTile(l10n.transmission, car.transmission!),
+                              if (car.registrationMonth != null)
+                                _specTile(l10n.firstRegistration, car.registrationMonth!),
+                              if (car.mileageKm != null)
+                                _specTile(
+                                  l10n.mileage,
+                                  PriceFormatter.formatMileage(car.mileageKm, isAr: isAr),
+                                ),
+                              if (car.localizedFuel(isAr) != null)
+                                _specTile(l10n.fuel, car.localizedFuel(isAr)!),
+                              if (car.localizedTransmission(isAr) != null)
+                                _specTile(l10n.transmission, car.localizedTransmission(isAr)!),
                               if (car.engineCc != null) _specTile(l10n.engine, '${car.engineCc} cc'),
                               if (car.powerPs != null) _specTile('Power', '${car.powerPs} PS'),
-                              if (car.color != null) _specTile(l10n.color, car.color!),
-                              if (car.drivetrain != null) _specTile(l10n.drivetrain, car.drivetrain!),
-                              if (car.bodyType != null) _specTile(l10n.bodyType, car.bodyType!),
+                              if (car.localizedColor(isAr) != null)
+                                _specTile(l10n.color, car.localizedColor(isAr)!),
+                              if (car.localizedInteriorColor(isAr) != null)
+                                _specTile(l10n.interiorColor, car.localizedInteriorColor(isAr)!),
+                              if (car.drivetrain != null)
+                                _specTile(l10n.drivetrain, car.drivetrain!),
+                              if (car.localizedBody(isAr) != null)
+                                _specTile(l10n.bodyType, car.localizedBody(isAr)!),
                               if (car.seats != null) _specTile(l10n.seats, '${car.seats}'),
-                              if (car.interiorColor != null) _specTile(l10n.isAr ? 'اللون الداخلي' : 'Interior', car.interiorColor!),
-                              if (car.vin != null && car.vin!.isNotEmpty) _specTile('VIN', car.vin!),
+                              if (car.vin != null && car.vin!.isNotEmpty)
+                                _specTile('VIN / الشاصي', car.vin!),
                               if (car.region != null) _specTile(l10n.region, car.region!),
-                              if (car.badge != null) _specTile(l10n.isAr ? 'الفئة' : 'Trim', car.badge!),
+                              if (car.badge != null)
+                                _specTile(isAr ? 'الفئة' : 'Trim', car.badge!),
                             ],
                           ),
 
                           if (car.inspection != null) ...[
                             const SizedBox(height: 20),
-                            Text(l10n.inspectionReport, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                            Text(
+                              l10n.inspectionReport,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
                             const SizedBox(height: 8),
                             Card(
                               child: Padding(
@@ -210,15 +487,52 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     if (car.inspection!.accidentFree != null)
-                                      Text(car.inspection!.accidentFree!
-                                          ? (l10n.isAr ? '✓ خالية من الحوادث حسب التقرير' : '✓ Accident-free per report')
-                                          : (l10n.isAr ? '⚠ توجد ملاحظات حوادث في التقرير' : '⚠ Accident records present')),
+                                      Text(
+                                        car.inspection!.accidentFree!
+                                            ? (isAr
+                                                ? '✓ خالية من الحوادث الهيكلية حسب تقرير ENCAR'
+                                                : '✓ Accident-free per ENCAR inspection')
+                                            : (isAr
+                                                ? '⚠ توجد سجلات حوادث في التقرير الكوري'
+                                                : '⚠ Accident records reported in Korea'),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: car.inspection!.accidentFree!
+                                              ? AppTheme.primaryEmerald
+                                              : Colors.orangeAccent,
+                                        ),
+                                      ),
+                                    if (car.inspection!.simpleRepair != null)
+                                      Text(
+                                        '${isAr ? "إصلاح سطحي بسيط:" : "Simple panel repair:"} '
+                                        '${car.inspection!.simpleRepair! ? (isAr ? "نعم" : "Yes") : (isAr ? "لا" : "No")}',
+                                      ),
                                     if (car.inspection!.accidentsCount != null)
-                                      Text('${l10n.isAr ? "عدد الحوادث:" : "Accidents:"} ${car.inspection!.accidentsCount}'),
+                                      Text(
+                                        '${isAr ? "إجمالي مطالبات التأمين:" : "Insurance accident claims:"} '
+                                        '${car.inspection!.accidentsCount}',
+                                      ),
+                                    if (car.inspection!.ownDamageCostKrw != null &&
+                                        car.inspection!.ownDamageCostKrw! > 0)
+                                      Text(
+                                        '${isAr ? "تكلفة إصلاح التأمين:" : "Own damage cost:"} '
+                                        '${PriceFormatter.formatKrw(car.inspection!.ownDamageCostKrw)}',
+                                      ),
                                     if (car.inspection!.ownerChanges != null)
-                                      Text('${l10n.isAr ? "تغييرات المالك:" : "Owner changes:"} ${car.inspection!.ownerChanges}'),
+                                      Text(
+                                        '${isAr ? "عدد تغييرات المالك في كوريا:" : "Owner changes in Korea:"} '
+                                        '${car.inspection!.ownerChanges}',
+                                      ),
+                                    if (car.inspection!.firstRegistrationDate != null)
+                                      Text(
+                                        '${isAr ? "أول تسجيل في كوريا:" : "First Korean registration:"} '
+                                        '${car.inspection!.firstRegistrationDate}',
+                                      ),
                                     if (car.inspection!.summary != null)
-                                      Text(car.inspection!.summary!),
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(car.inspection!.summary!),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -227,12 +541,17 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
 
                           if (car.options.isNotEmpty) ...[
                             const SizedBox(height: 20),
-                            Text(l10n.isAr ? 'المواصفات الإضافية' : 'Additional Options', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                            Text(
+                              isAr ? 'التجهيزات والمواصفات الإضافية' : 'Vehicle Options',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
                             const SizedBox(height: 8),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
-                              children: car.options.map((o) => Chip(label: Text(o, style: const TextStyle(fontSize: 12)))).toList(),
+                              children: car.options
+                                  .map((o) => Chip(label: Text(o, style: const TextStyle(fontSize: 12))))
+                                  .toList(),
                             ),
                           ],
 
@@ -241,17 +560,12 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                             TextButton.icon(
                               icon: const Icon(Icons.open_in_new_rounded),
                               label: Text(l10n.viewOriginal),
-                              onPressed: () => launchUrl(Uri.parse(car.listingUrl!), mode: LaunchMode.externalApplication),
-                            ),
-                          ],
-                          if (car.lastUpdatedAt != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                '${l10n.isAr ? "آخر تحديث:" : "Updated:"} ${car.lastUpdatedAt!.replaceFirst('T', ' ').split('.').first}',
-                                style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+                              onPressed: () => launchUrl(
+                                Uri.parse(car.listingUrl!),
+                                mode: LaunchMode.externalApplication,
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -259,13 +573,15 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                 ),
               ),
 
-              // Bottom action bar: Request / WhatsApp / Chat
+              // Bottom Action Bar: Request Saudi Import / Dynamic WhatsApp / Realtime Chat
               SafeArea(
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Theme.of(context).cardColor,
-                    border: Border(top: BorderSide(color: Colors.grey.shade300)),
+                    border: Border(
+                      top: BorderSide(color: Colors.grey.withValues(alpha: 0.25)),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -274,12 +590,19 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                         child: ElevatedButton.icon(
                           onPressed: () => _openRequestDialog(context, car),
                           icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                          label: Text(l10n.requestCar, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          label: Text(
+                            l10n.requestCar,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       IconButton.filled(
-                        style: IconButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          foregroundColor: Colors.white,
+                        ),
                         tooltip: l10n.whatsapp,
                         icon: const Icon(Icons.chat_rounded),
                         onPressed: () => _openWhatsApp(context, car),
@@ -301,6 +624,19 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
     );
   }
 
+  Widget _calcRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12.5)),
+          Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
   Widget _specTile(String label, String value) {
     return Container(
       width: (MediaQuery.of(context).size.width - 42) / 2,
@@ -313,30 +649,37 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+          Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
           const SizedBox(height: 2),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
         ],
       ),
     );
   }
 
   void _openGallery(BuildContext context, List<String> photos, int initialIndex) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
-        body: PhotoViewGallery.builder(
-          pageController: PageController(initialPage: initialIndex),
-          itemCount: photos.length,
-          builder: (_, i) => PhotoViewGalleryPageOptions(
-            imageProvider: CachedNetworkImageProvider(photos[i]),
-            minScale: PhotoViewComputedScale.contained,
-            maxScale: PhotoViewComputedScale.covered * 3,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+          body: PhotoViewGallery.builder(
+            pageController: PageController(initialPage: initialIndex),
+            itemCount: photos.length,
+            builder: (_, i) => PhotoViewGalleryPageOptions(
+              imageProvider: CachedNetworkImageProvider(photos[i]),
+              minScale: PhotoViewComputedScale.contained,
+              maxScale: PhotoViewComputedScale.covered * 3,
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   Future<void> _openWhatsApp(BuildContext context, CarDetail car) async {
@@ -348,9 +691,13 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
       }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.isAr
-              ? 'لم يُضبط رقم واتساب الإدارة بعد — تم نسخ نص الاستفسار إلى الحافظة.'
-              : 'Admin WhatsApp number not set yet — inquiry text copied to clipboard.')),
+          SnackBar(
+            content: Text(
+              l10n.isAr
+                  ? 'تم نسخ رسالة الاستفسار المجهزة إلى الحافظة.'
+                  : 'Inquiry text copied to clipboard.',
+            ),
+          ),
         );
       }
       return;
@@ -363,8 +710,11 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
       context.push('/login');
       return;
     }
-    final conv = await context.read<ChatCubit>().createOrOpenForCar(externalCarId: car.id, carTitle: car.title);
-    if (conv != null && mounted) {
+    final conv = await context.read<ChatCubit>().createOrOpenForCar(
+          externalCarId: car.id,
+          carTitle: car.title,
+        );
+    if (conv != null && context.mounted) {
       context.push('/chat/${conv.id}?title=${Uri.encodeComponent(car.title)}');
     }
   }
@@ -375,45 +725,82 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
       return;
     }
     final l10n = AppL10n.of(context);
-    final cityCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController(text: context.read<AuthCubit>().state.user?.phoneNumber ?? '');
+    String selectedCity = _saudiCitiesAr.first;
+    final phoneCtrl = TextEditingController(
+      text: context.read<AuthCubit>().state.user?.phoneNumber ?? '',
+    );
     final noteCtrl = TextEditingController();
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.requestCar),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: cityCtrl, decoration: InputDecoration(labelText: l10n.isAr ? 'المدينة في اليمن (مثال: صنعاء / عدن)' : 'Delivery City in Yemen')),
-              const SizedBox(height: 10),
-              TextField(controller: phoneCtrl, decoration: InputDecoration(labelText: l10n.phone)),
-              const SizedBox(height: 10),
-              TextField(controller: noteCtrl, maxLines: 2, decoration: InputDecoration(labelText: l10n.isAr ? 'ملاحظات إضافية' : 'Notes')),
-            ],
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          title: Text(l10n.requestCar),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedCity,
+                  decoration: InputDecoration(
+                    labelText: l10n.isAr
+                        ? 'مدينة التسليم في المملكة العربية السعودية 🇸🇦'
+                        : 'Delivery City in Saudi Arabia 🇸🇦',
+                  ),
+                  items: _saudiCitiesAr
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) => setModal(() => selectedCity = v ?? _saudiCitiesAr.first),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(labelText: l10n.phone),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: l10n.isAr ? 'ملاحظات إضافية' : 'Additional Notes',
+                  ),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.shareOrSend),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel)),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.shareOrSend)),
-        ],
       ),
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed == true && context.mounted) {
       final (order, err) = await context.read<RequestsCubit>().submit(
             car: car,
-            city: cityCtrl.text.trim(),
+            city: selectedCity,
             phone: phoneCtrl.text.trim(),
             note: noteCtrl.text.trim(),
           );
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(order != null
-              ? (l10n.isAr ? 'تم إرسال طلبك بنجاح!' : 'Request submitted successfully!')
-              : (err ?? 'Failed'))),
+          SnackBar(
+            content: Text(
+              order != null
+                  ? (l10n.isAr
+                      ? 'تم تسجيل طلب الاستيراد إلى $selectedCity بنجاح!'
+                      : 'Saudi import order submitted successfully!')
+                  : (err ?? 'Failed'),
+            ),
+          ),
         );
       }
     }
