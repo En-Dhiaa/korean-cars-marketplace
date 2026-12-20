@@ -25,28 +25,23 @@ Future<void> initServiceLocator() async {
   sl.registerSingleton<SharedPreferences>(prefs);
   sl.registerSingleton<FlutterSecureStorage>(const FlutterSecureStorage());
   sl.registerSingleton<SecureStorageService>(SecureStorageService(sl(), sl()));
+  sl.registerSingleton<ApiClient>(ApiClient(sl()));
+  sl.registerSingleton<FcmPushService>(FcmPushService());
 
-  final apiClient = ApiClient(sl());
-  await apiClient.initializeIfConfigured();
-  sl.registerSingleton<ApiClient>(apiClient);
-
-  final fcm = FcmPushService(apiClient);
-  sl.registerSingleton<FcmPushService>(fcm);
-
-  // Repositories
-  sl.registerLazySingleton<AuthRepository>(() => AuthRepository(sl(), sl()));
-  sl.registerLazySingleton<CarsRepository>(() => CarsRepository(sl()));
+  // Repositories (100% Direct ENCAR API + Local Offline Phone Storage)
+  sl.registerLazySingleton<NotificationsRepository>(() => NotificationsRepository(sl()));
+  sl.registerLazySingleton<AuthRepository>(() => AuthRepository(sl()));
   sl.registerLazySingleton<FavoritesRepository>(() => FavoritesRepository(sl()));
+  sl.registerLazySingleton<CarsRepository>(() => CarsRepository(sl(), sl(), sl(), sl()));
   sl.registerLazySingleton<RequestsRepository>(() => RequestsRepository(sl()));
   sl.registerLazySingleton<ChatRepository>(() => ChatRepository(sl()));
-  sl.registerLazySingleton<NotificationsRepository>(() => NotificationsRepository(sl()));
 
-  // Singleton / Shared Cubits (preserving tab state across Floating Bottom Nav!)
+  // Singleton / Shared Cubits (preserving state across Floating Bottom Nav tabs)
   sl.registerLazySingleton<SettingsCubit>(() => SettingsCubit(sl(), sl()));
   sl.registerLazySingleton<AuthCubit>(() => AuthCubit(sl()));
-  sl.registerLazySingleton<FavoritesCubit>(() => FavoritesCubit(sl()));
-  sl.registerLazySingleton<CompareCubit>(() => CompareCubit());
-  sl.registerLazySingleton<RequestsCubit>(() => RequestsCubit(sl()));
+  sl.registerLazySingleton<FavoritesCubit>(() => FavoritesCubit(sl())..load());
+  sl.registerLazySingleton<CompareCubit>(() => CompareCubit(sl()));
+  sl.registerLazySingleton<RequestsCubit>(() => RequestsCubit(sl())..loadMine());
   sl.registerLazySingleton<ChatCubit>(() => ChatCubit(sl()));
   sl.registerLazySingleton<HomeCubit>(() => HomeCubit(sl()));
   sl.registerLazySingleton<CarsListCubit>(() => CarsListCubit(sl()));

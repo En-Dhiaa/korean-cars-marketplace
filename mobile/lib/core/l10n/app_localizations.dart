@@ -75,10 +75,10 @@ class AppL10n {
   String get emptyRequests =>
       isAr ? 'لا توجد طلبات استيراد حتى الآن' : 'You have no import orders yet';
   String get apiNotConfiguredTitle =>
-      isAr ? 'الاتصال السحابي بانتظار التفعيل' : 'Cloud Connection Pending';
+      isAr ? 'مفتاح ENCAR API غير مفعّل' : 'ENCAR API Key Required';
   String get apiNotConfiguredBody => isAr
-      ? 'تأكد من ضبط رابط مشروع Supabase ومفتاح ENCAR_API_KEY في Supabase Edge Function Secrets لتحميل الإعلانات الكورية الحية مباشرة دون أي بيانات وهمية.'
-      : 'Ensure your Supabase project URL and ENCAR_API_KEY Edge Function Secret are configured to load live Korean inventory (zero mock data).';
+      ? 'الربط يتم مباشرة مع موقع encar-api.com بدون Supabase. أدخل مفتاح API من الحساب ← إعدادات ENCAR API لجلب السيارات الحية.'
+      : 'This app connects directly to encar-api.com with no Supabase required. Set your API key under Profile -> ENCAR API Settings.';
   String get soldOrRemoved => isAr
       ? 'تم بيع هذه السيارة أو إزالتها من السوق الكوري (SOLD_OR_REMOVED)'
       : 'This vehicle has been sold or removed from ENCAR (SOLD_OR_REMOVED)';
@@ -114,8 +114,8 @@ class AppL10n {
   String get privacyPolicy => isAr ? 'سياسة الخصوصية' : 'Privacy Policy';
   String get termsOfUse => isAr ? 'شروط الاستخدام والاستيراد' : 'Terms of Use & Import';
   String get aboutApp => isAr ? 'حول منصة كوريانا' : 'About Koryana';
-  String get serverUrl => isAr ? 'إعداد اتصال Supabase السحابي' : 'Supabase Cloud Endpoint';
-  String get diagnosticsTitle => isAr ? 'لوحة تشخيص النظام والـ API' : 'System & API Diagnostics';
+  String get serverUrl => isAr ? 'إعدادات ENCAR API المباشر' : 'Direct ENCAR API Settings';
+  String get diagnosticsTitle => isAr ? 'حالة اتصال ENCAR API والاستهلاك' : 'ENCAR API Diagnostics & Quota';
 
   static const List<(String code, String ar, String en)> saudiOrderStages = [
     ('new', 'طلب جديد', 'New Order'),

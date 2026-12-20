@@ -18,6 +18,12 @@ class PriceDropInfo extends Equatable {
         droppedAt: j['droppedAt']?.toString(),
       );
 
+  Map<String, dynamic> toJson() => {
+        'previousPriceKrw': previousPriceKrw,
+        'previousPriceSar': previousPriceSar,
+        'droppedAt': droppedAt,
+      };
+
   @override
   List<Object?> get props => [previousPriceKrw, previousPriceSar, droppedAt];
 }
@@ -185,6 +191,52 @@ class CarSummary extends Equatable {
         viewCount: (j['viewCount'] as num?)?.toInt() ?? 0,
         lastUpdatedAt: j['lastUpdatedAt']?.toString(),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'provider': provider,
+        'sourceBadge': sourceBadge,
+        'title': title,
+        'titleAr': titleAr,
+        'brand': brand,
+        'brandAr': brandAr,
+        'model': model,
+        'badge': badge,
+        'year': year,
+        'registrationMonth': registrationMonth,
+        'priceKrw': priceKrw,
+        'priceSar': priceSar,
+        'estimatedLandedSar': estimatedLandedSar,
+        'priceEur': priceEur,
+        'priceUsd': priceUsd,
+        'exchangeRateKrwToSar': exchangeRateKrwToSar,
+        'exchangeRateUpdatedAt': exchangeRateUpdatedAt,
+        'mileageKm': mileageKm,
+        'fuelType': fuelType,
+        'fuelTypeAr': fuelTypeAr,
+        'transmission': transmission,
+        'transmissionAr': transmissionAr,
+        'bodyType': bodyType,
+        'bodyTypeAr': bodyTypeAr,
+        'color': color,
+        'colorAr': colorAr,
+        'interiorColor': interiorColor,
+        'interiorColorAr': interiorColorAr,
+        'drivetrain': drivetrain,
+        'engineCc': engineCc,
+        'powerPs': powerPs,
+        'region': region,
+        'accidentFree': accidentFree,
+        'thumbnailUrl': thumbnailUrl,
+        'photos': photos,
+        'listingUrl': listingUrl,
+        'priceDrop': priceDrop?.toJson(),
+        'isFeatured': isFeatured,
+        'isSuggested': isSuggested,
+        'isFavorite': isFavorite,
+        'viewCount': viewCount,
+        'lastUpdatedAt': lastUpdatedAt,
+      };
 
   @override
   List<Object?> get props => [id, provider, title, year, priceKrw, priceSar, mileageKm, isFavorite];

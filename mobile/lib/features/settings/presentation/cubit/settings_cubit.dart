@@ -38,7 +38,7 @@ class PublicConfig extends Equatable {
     this.whatsAppNumber = '966500000000',
     this.defaultCurrency = 'SAR',
     this.krwToSarRate = 0.00279,
-    this.exchangeRateUpdatedAt = '2026-12-19T12:00:00Z',
+    this.exchangeRateUpdatedAt = '2026-12-20T00:00:00Z',
     this.exchangeRateSource = 'open.er-api.com (Mid-market KRW/SAR)',
     this.shippingSedanSar = 4500,
     this.shippingSuvSar = 5200,
@@ -55,34 +55,16 @@ class PublicConfig extends Equatable {
     this.termsEn = '',
   });
 
-  factory PublicConfig.fromSettingsMap(Map<String, String> m) {
-    double d(String k, double def) => double.tryParse(m[k] ?? '') ?? def;
-    return PublicConfig(
-      companyNameAr: m['company_name_ar'] ?? 'كوريانا',
-      companyNameEn: m['company_name_en'] ?? 'Koryana',
-      countryCode: m['target_country_code'] ?? 'SA',
-      countryNameAr: m['target_country_name_ar'] ?? 'المملكة العربية السعودية',
-      countryNameEn: m['target_country_name_en'] ?? 'Kingdom of Saudi Arabia',
-      whatsAppNumber: m['whatsapp_number'] ?? '966500000000',
-      defaultCurrency: m['default_currency'] ?? 'SAR',
-      krwToSarRate: d('krw_to_sar_rate', 0.00279),
-      exchangeRateUpdatedAt: m['exchange_rate_updated_at'] ?? '2026-12-19T12:00:00Z',
-      exchangeRateSource: m['exchange_rate_source'] ?? 'open.er-api.com (Mid-market KRW/SAR)',
-      shippingSedanSar: d('import_shipping_sedan_sar', 4500),
-      shippingSuvSar: d('import_shipping_suv_sar', 5200),
-      customsDutyPercent: d('import_customs_duty_percent', 5.0),
-      vatPercent: d('import_vat_percent', 15.0),
-      clearanceFeeSar: d('import_clearance_fee_sar', 1800),
-      additionalFeesSar: d('import_additional_fees_sar', 1200),
-      serviceMarginEnabled: (m['import_service_margin_enabled'] ?? 'true') == 'true',
-      serviceFeeFixedSar: d('import_service_fee_fixed_sar', 1500),
-      notificationsEnabled: (m['notifications_enabled'] ?? 'true') == 'true',
-      privacyPolicyAr: m['privacy_policy_ar'] ?? '',
-      privacyPolicyEn: m['privacy_policy_en'] ?? '',
-      termsAr: m['terms_ar'] ?? '',
-      termsEn: m['terms_en'] ?? '',
-    );
-  }
+  PublicConfig copyWith({
+    String? whatsAppNumber,
+    double? krwToSarRate,
+    String? exchangeRateUpdatedAt,
+  }) =>
+      PublicConfig(
+        whatsAppNumber: whatsAppNumber ?? this.whatsAppNumber,
+        krwToSarRate: krwToSarRate ?? this.krwToSarRate,
+        exchangeRateUpdatedAt: exchangeRateUpdatedAt ?? this.exchangeRateUpdatedAt,
+      );
 
   @override
   List<Object?> get props => [
@@ -93,12 +75,6 @@ class PublicConfig extends Equatable {
         defaultCurrency,
         krwToSarRate,
         exchangeRateUpdatedAt,
-        shippingSedanSar,
-        shippingSuvSar,
-        customsDutyPercent,
-        vatPercent,
-        serviceMarginEnabled,
-        serviceFeeFixedSar,
       ];
 }
 
@@ -106,16 +82,16 @@ class SettingsState extends Equatable {
   final Locale locale;
   final ThemeMode themeMode;
   final String currency;
-  final String supabaseUrl;
-  final bool supabaseConnected;
+  final bool apiKeyConfigured;
+  final String apiKeyMasked;
   final PublicConfig publicConfig;
 
   const SettingsState({
     required this.locale,
     required this.themeMode,
     required this.currency,
-    required this.supabaseUrl,
-    this.supabaseConnected = false,
+    this.apiKeyConfigured = false,
+    this.apiKeyMasked = '',
     this.publicConfig = const PublicConfig(),
   });
 
@@ -123,16 +99,16 @@ class SettingsState extends Equatable {
     Locale? locale,
     ThemeMode? themeMode,
     String? currency,
-    String? supabaseUrl,
-    bool? supabaseConnected,
+    bool? apiKeyConfigured,
+    String? apiKeyMasked,
     PublicConfig? publicConfig,
   }) =>
       SettingsState(
         locale: locale ?? this.locale,
         themeMode: themeMode ?? this.themeMode,
         currency: currency ?? this.currency,
-        supabaseUrl: supabaseUrl ?? this.supabaseUrl,
-        supabaseConnected: supabaseConnected ?? this.supabaseConnected,
+        apiKeyConfigured: apiKeyConfigured ?? this.apiKeyConfigured,
+        apiKeyMasked: apiKeyMasked ?? this.apiKeyMasked,
         publicConfig: publicConfig ?? this.publicConfig,
       );
 
@@ -141,8 +117,8 @@ class SettingsState extends Equatable {
         locale,
         themeMode,
         currency,
-        supabaseUrl,
-        supabaseConnected,
+        apiKeyConfigured,
+        apiKeyMasked,
         publicConfig,
       ];
 }
@@ -157,32 +133,29 @@ class SettingsCubit extends Cubit<SettingsState> {
             locale: Locale(_storage.getLanguage()),
             themeMode: _storage.isDarkMode() ? ThemeMode.dark : ThemeMode.light,
             currency: _storage.getCurrency(),
-            supabaseUrl: _api.supabaseUrl,
-            supabaseConnected: _api.isInitialized,
+            publicConfig: PublicConfig(
+              whatsAppNumber: _storage.getWhatsAppNumber(),
+              krwToSarRate: _storage.getKrwToSarRate(),
+              exchangeRateUpdatedAt: _storage.getFxUpdatedAt(),
+            ),
           ),
         );
 
   Future<void> loadPublicConfig() async {
-    final ready = await _api.initializeIfConfigured();
-    if (!ready) {
-      emit(state.copyWith(supabaseConnected: false, supabaseUrl: _api.supabaseUrl));
-      return;
-    }
-    try {
-      final rows = await _api.client.from('app_settings').select('key, value');
-      final map = <String, String>{
-        for (final r in rows) r['key'].toString(): (r['value'] ?? '').toString(),
-      };
-      emit(
-        state.copyWith(
-          supabaseConnected: true,
-          supabaseUrl: _api.supabaseUrl,
-          publicConfig: PublicConfig.fromSettingsMap(map),
+    await _api.syncFxRatesIfStale();
+    final hasKey = await _api.hasApiKey();
+    final masked = await _api.getApiKeyMasked();
+    emit(
+      state.copyWith(
+        apiKeyConfigured: hasKey,
+        apiKeyMasked: masked,
+        publicConfig: state.publicConfig.copyWith(
+          whatsAppNumber: _storage.getWhatsAppNumber(),
+          krwToSarRate: _storage.getKrwToSarRate(),
+          exchangeRateUpdatedAt: _storage.getFxUpdatedAt(),
         ),
-      );
-    } catch (_) {
-      emit(state.copyWith(supabaseConnected: _api.isInitialized, supabaseUrl: _api.supabaseUrl));
-    }
+      ),
+    );
   }
 
   Future<void> setLanguage(String lang) async {
@@ -200,11 +173,34 @@ class SettingsCubit extends Cubit<SettingsState> {
     emit(state.copyWith(currency: currency));
   }
 
-  Future<bool> updateSupabaseConnection(String url, String publishableKey) async {
-    final ok = await _api.updateConnection(url, publishableKey);
-    emit(state.copyWith(supabaseUrl: _api.supabaseUrl, supabaseConnected: ok));
+  Future<void> updateWhatsAppNumber(String number) async {
+    await _storage.setWhatsAppNumber(number);
+    emit(
+      state.copyWith(
+        publicConfig: state.publicConfig.copyWith(whatsAppNumber: _storage.getWhatsAppNumber()),
+      ),
+    );
+  }
+
+  Future<bool> updateEncarApiKey(String key) async {
+    await _api.setApiKey(key);
+    final hasKey = await _api.hasApiKey();
+    final masked = await _api.getApiKeyMasked();
+    emit(state.copyWith(apiKeyConfigured: hasKey, apiKeyMasked: masked));
+    return hasKey;
+  }
+
+  Future<bool> syncFxNow() async {
+    final ok = await _api.forceSyncFxRates();
     if (ok) {
-      await loadPublicConfig();
+      emit(
+        state.copyWith(
+          publicConfig: state.publicConfig.copyWith(
+            krwToSarRate: _storage.getKrwToSarRate(),
+            exchangeRateUpdatedAt: _storage.getFxUpdatedAt(),
+          ),
+        ),
+      );
     }
     return ok;
   }

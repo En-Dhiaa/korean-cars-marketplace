@@ -8,7 +8,6 @@ import '../../../../core/widgets/car_card.dart';
 import '../../../../core/widgets/koryana_logo.dart';
 import '../../../../core/widgets/price_formatter.dart';
 import '../../../../core/widgets/state_views.dart';
-import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../compare/presentation/cubit/compare_cubit.dart';
 import '../../../favorites/presentation/cubit/favorites_cubit.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
@@ -518,10 +517,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _toggleFav(BuildContext context, CarSummary car) {
-    if (!context.read<AuthCubit>().state.isAuthenticated) {
-      context.push('/login');
-      return;
-    }
+    final l10n = AppL10n.of(context);
+    final wasFav = context.read<FavoritesCubit>().state.isFavorite(car.id);
     context.read<FavoritesCubit>().toggle(car);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(
+          wasFav
+              ? (l10n.isAr ? 'تمت الإزالة من المفضلة' : 'Removed from Favorites')
+              : (l10n.isAr ? 'تم الحفظ في المفضلة (متاحة بدون إنترنت)' : 'Saved to offline Favorites'),
+        ),
+      ),
+    );
   }
 }

@@ -5,7 +5,6 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/widgets/car_card.dart';
 import '../../../../core/widgets/state_views.dart';
-import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../compare/presentation/cubit/compare_cubit.dart';
 import '../../../favorites/presentation/cubit/favorites_cubit.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
@@ -61,7 +60,6 @@ class _CarsListingPageState extends State<CarsListingPage> {
   }
 
   Future<void> _loadHistory() async {
-    if (!context.read<AuthCubit>().state.isAuthenticated) return;
     final h = await sl<CarsRepository>().getSearchHistory();
     if (mounted) setState(() => _history = h);
   }
@@ -308,11 +306,18 @@ class _CarsListingPageState extends State<CarsListingPage> {
                         isInCompare: compareState.contains(car.id),
                         onTap: () => context.push('/car/${car.id}'),
                         onFavoriteTap: () {
-                          if (!context.read<AuthCubit>().state.isAuthenticated) {
-                            context.push('/login');
-                            return;
-                          }
+                          final wasFav = context.read<FavoritesCubit>().state.isFavorite(car.id);
                           context.read<FavoritesCubit>().toggle(car);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              duration: const Duration(seconds: 2),
+                              content: Text(
+                                wasFav
+                                    ? (l10n.isAr ? 'تمت الإزالة من المفضلة' : 'Removed from Favorites')
+                                    : (l10n.isAr ? 'تم الحفظ في المفضلة على الهاتف (بدون إنترنت)' : 'Saved to offline Favorites'),
+                              ),
+                            ),
+                          );
                         },
                         onCompareTap: () => context.read<CompareCubit>().toggle(car),
                       );
@@ -328,10 +333,6 @@ class _CarsListingPageState extends State<CarsListingPage> {
   }
 
   Future<void> _promptSaveSearch(BuildContext context, CarFilter filter) async {
-    if (!context.read<AuthCubit>().state.isAuthenticated) {
-      context.push('/login');
-      return;
-    }
     final l10n = AppL10n.of(context);
     final defaultTitle = [
       filter.manufacturer,

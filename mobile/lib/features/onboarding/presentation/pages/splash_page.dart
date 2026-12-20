@@ -33,12 +33,10 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
     final favCubit = context.read<FavoritesCubit>();
     await settingsCubit.loadPublicConfig();
     await authCubit.checkSession();
+    favCubit.load();
     await sl<FcmPushService>().initialize();
 
-    if (mounted && authCubit.state.isAuthenticated) {
-      favCubit.load();
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 950));
+    await Future<void>.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
     final done = sl<SecureStorageService>().isOnboardingDone();
     context.go(done ? '/home' : '/onboarding');

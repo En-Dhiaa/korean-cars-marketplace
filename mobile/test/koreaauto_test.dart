@@ -239,7 +239,7 @@ void main() {
     testWidgets('ApiNotConfiguredCard displays honest notice in English LTR', (tester) async {
       await tester.pumpWidget(_wrapL10n(const ApiNotConfiguredCard(), const Locale('en')));
       await tester.pumpAndSettle();
-      expect(find.text('Cloud Connection Pending'), findsOneWidget);
+      expect(find.text('ENCAR API Key Required'), findsOneWidget);
     });
 
     testWidgets('FiltersSheet renders all Saudi SAR filters including Seats & Interior Color', (tester) async {

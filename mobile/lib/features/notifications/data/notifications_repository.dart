@@ -1,4 +1,4 @@
-import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 
 class UserNotificationItem {
   final String id;
@@ -29,7 +29,7 @@ class UserNotificationItem {
 
   factory UserNotificationItem.fromMap(Map<String, dynamic> m) => UserNotificationItem(
         id: (m['id'] ?? '').toString(),
-        category: (m['category'] ?? 'Orders').toString(),
+        category: (m['category'] ?? 'PriceDrop').toString(),
         titleAr: (m['title_ar'] ?? '').toString(),
         titleEn: (m['title_en'] ?? '').toString(),
         bodyAr: (m['body_ar'] ?? '').toString(),
@@ -40,6 +40,20 @@ class UserNotificationItem {
         fcmDelivered: m['fcm_delivered'] == true,
         createdAt: (m['created_at'] ?? '').toString(),
       );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'category': category,
+        'title_ar': titleAr,
+        'title_en': titleEn,
+        'body_ar': bodyAr,
+        'body_en': bodyEn,
+        'target_type': targetType,
+        'target_id': targetId,
+        'is_read': isRead,
+        'fcm_delivered': fcmDelivered,
+        'created_at': createdAt,
+      };
 }
 
 class NotificationPrefsModel {
@@ -70,83 +84,51 @@ class NotificationPrefsModel {
       promotions: m['promotions'] == true,
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'new_cars': newCars,
+        'price_drop': priceDrop,
+        'favorites': favorites,
+        'orders': orders,
+        'chat': chat,
+        'promotions': promotions,
+      };
 }
 
+/// 100% Local On-Device Notifications Inbox & Alert Preferences.
 class NotificationsRepository {
-  final ApiClient _api;
-  NotificationsRepository(this._api);
+  final SecureStorageService _storage;
+  NotificationsRepository(this._storage);
 
-  Future<List<UserNotificationItem>> fetchNotifications() async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) return const [];
-    try {
-      final rows = await _api.client
-          .from('user_notifications')
-          .select()
-          .eq('user_id', uid)
-          .order('created_at', ascending: false)
-          .limit(60);
-      return rows.map<UserNotificationItem>((r) => UserNotificationItem.fromMap(r)).toList();
-    } catch (_) {
-      return const [];
-    }
+  Future<List<UserNotificationItem>> fetchNotifications() async =>
+      _storage.loadNotificationsJson().map(UserNotificationItem.fromMap).toList();
+
+  Future<void> addLocalNotification(UserNotificationItem item) async {
+    final rows = _storage.loadNotificationsJson();
+    rows.insert(0, item.toMap());
+    if (rows.length > 80) rows.removeRange(80, rows.length);
+    await _storage.saveNotificationsJson(rows);
   }
 
   Future<void> markAllRead() async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) return;
-    try {
-      await _api.client
-          .from('user_notifications')
-          .update({
-            'is_read': true,
-            'read_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('user_id', uid)
-          .eq('is_read', false);
-    } catch (_) {}
+    final rows = _storage.loadNotificationsJson();
+    for (final r in rows) {
+      r['is_read'] = true;
+    }
+    await _storage.saveNotificationsJson(rows);
   }
 
   Future<void> markSingleRead(String id) async {
-    if (!_api.isInitialized) return;
-    try {
-      await _api.client
-          .from('user_notifications')
-          .update({
-            'is_read': true,
-            'read_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', id);
-    } catch (_) {}
-  }
-
-  Future<NotificationPrefsModel> fetchPreferences() async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) return const NotificationPrefsModel();
-    try {
-      final row = await _api.client
-          .from('notification_preferences')
-          .select()
-          .eq('user_id', uid)
-          .maybeSingle();
-      return NotificationPrefsModel.fromMap(row);
-    } catch (_) {
-      return const NotificationPrefsModel();
+    final rows = _storage.loadNotificationsJson();
+    for (final r in rows) {
+      if (r['id']?.toString() == id) r['is_read'] = true;
     }
+    await _storage.saveNotificationsJson(rows);
   }
 
-  Future<void> savePreferences(NotificationPrefsModel p) async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) return;
-    await _api.client.from('notification_preferences').upsert({
-      'user_id': uid,
-      'new_cars': p.newCars,
-      'price_drop': p.priceDrop,
-      'favorites': p.favorites,
-      'orders': p.orders,
-      'chat': p.chat,
-      'promotions': p.promotions,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
-  }
+  Future<NotificationPrefsModel> fetchPreferences() async =>
+      NotificationPrefsModel.fromMap(_storage.loadNotificationPrefsJson());
+
+  Future<void> savePreferences(NotificationPrefsModel p) =>
+      _storage.saveNotificationPrefsJson(p.toMap());
 }

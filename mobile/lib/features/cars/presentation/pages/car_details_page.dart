@@ -2,7 +2,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,8 +10,6 @@ import '../../../../core/l10n/app_localizations.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/price_formatter.dart';
 import '../../../../core/widgets/state_views.dart';
-import '../../../auth/presentation/cubit/auth_cubit.dart';
-import '../../../chat/presentation/cubit/chat_cubit.dart';
 import '../../../compare/presentation/cubit/compare_cubit.dart';
 import '../../../favorites/presentation/cubit/favorites_cubit.dart';
 import '../../../requests/presentation/cubit/requests_cubit.dart';
@@ -233,12 +230,19 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
                                   color: isFav ? const Color(0xFFE11D48) : null,
                                 ),
                                 onPressed: () {
-                                  if (!context.read<AuthCubit>().state.isAuthenticated) {
-                                    context.push('/login');
-                                    return;
-                                  }
                                   HapticFeedback.lightImpact();
+                                  final wasFav = context.read<FavoritesCubit>().state.isFavorite(car.id);
                                   context.read<FavoritesCubit>().toggle(car);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      duration: const Duration(seconds: 2),
+                                      content: Text(
+                                        wasFav
+                                            ? (isAr ? 'تمت الإزالة من المفضلة' : 'Removed from Favorites')
+                                            : (isAr ? 'تم الحفظ في المفضلة على الهاتف (متاحة بدون إنترنت)' : 'Saved to offline Favorites'),
+                                      ),
+                                    ),
+                                  );
                                 },
                               ),
                               IconButton(
@@ -706,29 +710,13 @@ class _CarDetailsPageState extends State<CarDetailsPage> {
   }
 
   Future<void> _openInternalChat(BuildContext context, CarDetail car) async {
-    if (!context.read<AuthCubit>().state.isAuthenticated) {
-      context.push('/login');
-      return;
-    }
-    final conv = await context.read<ChatCubit>().createOrOpenForCar(
-          externalCarId: car.id,
-          carTitle: car.title,
-        );
-    if (conv != null && context.mounted) {
-      context.push('/chat/${conv.id}?title=${Uri.encodeComponent(car.title)}');
-    }
+    await _openWhatsApp(context, car);
   }
 
   Future<void> _openRequestDialog(BuildContext context, CarDetail car) async {
-    if (!context.read<AuthCubit>().state.isAuthenticated) {
-      context.push('/login');
-      return;
-    }
     final l10n = AppL10n.of(context);
     String selectedCity = _saudiCitiesAr.first;
-    final phoneCtrl = TextEditingController(
-      text: context.read<AuthCubit>().state.user?.phoneNumber ?? '',
-    );
+    final phoneCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
 
     final confirmed = await showDialog<bool>(

@@ -1,41 +1,36 @@
 # كوريانا | Koryana — Saudi Korean Cars Marketplace 🇸🇦
 
-**Koryana (كوريانا)** is a full-stack **Flutter + Supabase** Korean vehicle marketplace and import platform built for the **Kingdom of Saudi Arabia (`SA`, `SAR` ريال سعودي)**.
+**Koryana (كوريانا) v2.1.0** is a standalone **Flutter** Korean car marketplace application built for **Saudi Arabia (`SA`, `SAR` ريال سعودي)** featuring **Direct ENCAR API Integration** and **Offline-First Local Phone Storage** — **no Supabase, no ASP.NET Core, and no custom backend server required**.
 
 ---
 
-## Architecture (100% Flutter + Supabase Cloud)
-
-- **`mobile/` — Flutter Mobile Application (Android & iOS-compatible)**
-  - Clean Architecture (`Presentation`, `Application / BLoC-Cubit`, `Domain`, `Data / Repositories`), `GetIt`, `Equatable`, `GoRouter` (`StatefulShellRoute.indexedStack`), `CachedNetworkImage`, `FlutterSecureStorage`, `supabase_flutter`, `google_sign_in`, `firebase_messaging`, `flutter_local_notifications`, `share_plus`.
-  - Arabic (`RTL`, default) & English (`LTR`) with `Cairo` typography, Dark & Light luxury automotive themes, and custom Adaptive App Icon.
-  - Saudi Riyal (`SAR`) pricing, interactive **Saudi Import Landed Cost Calculator** (Sea Freight + 5% Customs + 15% Saudi VAT + Clearance + SASO + Service Fee), **Local Saudi Showroom 🇸🇦**, Saved Searches & Smart Alerts, Compare Cars, 10-Stage Import Order Tracking, dynamic Saudi WhatsApp inquiry, and Supabase Realtime Advisor Chat.
-- **`admin_web/` — Flutter Web Admin Dashboard**
-  - Responsive desktop/web administration console with real Supabase Auth & Row Level Security (`admin` / `staff` roles) covering all 16 modules: Dashboard Analytics, Users, ENCAR Vehicles, Featured Curations, Local Saudi Showroom CRUD, Saved Searches, Favorites Analytics, Orders, 10-Stage Import Tracking, Realtime Customer Chat, Push Notifications Broadcast, Saudi Import Rules, Exchange Rate Management (with live `open.er-api.com` sync), API Diagnostics, API Usage Monitoring, and App Settings.
-- **`supabase/` — Supabase Cloud Infrastructure**
-  - [`supabase/migrations/20261219000001_koryana_saudi_schema.sql`](supabase/migrations/20261219000001_koryana_saudi_schema.sql): PostgreSQL 15+ schema, strict RLS on every table, Storage buckets (`showroom-photos`, `chat-attachments`, `order-documents`), Realtime publications, and atomic triggers/RPCs.
-  - [`supabase/functions/encar-catalog/`](supabase/functions/encar-catalog/index.ts): Server-side ENCAR API integration (`ENCAR_API_KEY` stored strictly in Supabase Edge Function Secrets), 10-minute PostgreSQL caching, in-flight deduplication, single HTTP 503 retry, `404 SOLD_OR_REMOVED` eviction, `Price * 10,000 KRW -> SAR` conversion, `FormYear` parsing, passive smart alerts, and Admin Diagnostics.
-  - [`supabase/functions/push-dispatch/`](supabase/functions/push-dispatch/index.ts): Firebase Cloud Messaging (FCM HTTP v1 RS256) push notification dispatcher.
-  - [`supabase/functions/delete-account/`](supabase/functions/delete-account/index.ts): Authenticated account & storage cleanup.
-
-> **Zero ASP.NET Core & Zero Next.js:** Legacy custom backend and Next.js folders have been completely retired and removed in favor of Flutter + Supabase.
+## Mobile App Architecture (`mobile/`)
+- **Direct API Integration:** Connects straight over HTTPS to `https://api.encar-api.com/api` (`/cars`, `/car?id=...`, `/count`) with `x-api-key` injected at build time via `--dart-define=ENCAR_API_KEY=...` (never hardcoded in committed Git source files) and editable in **Profile -> Direct ENCAR API Settings**.
+- **Quota-Safe 10-Minute Cache:** On-device caching (`SharedPreferences`), in-flight request deduplication, single retry on `HTTP 503`, `404 SOLD_OR_REMOVED` handling, and stale offline fallback when disconnected or at the `100/day` free limit.
+- **100% Offline-First Phone Storage (Works Without Internet & Without Login):**
+  - **Favorites** (full vehicle cards: title, SAR/KRW price, year, mileage, fuel, transmission, photos)
+  - **Compare Cars** (up to 4 vehicles side-by-side)
+  - **Search History & Saved Searches** (with local price-drop & saved-search alerts)
+  - **Local Import Orders** (sent directly via pre-filled WhatsApp inquiry message)
+- **Correct ENCAR Field Mapping (`EncarMapper`):**
+  - `Price * 10,000` KRW → `SAR` (with live FX sync from `open.er-api.com`)
+  - `FormYear` for model year vs `Year` (`YYYYMM`) for Korean first registration month
+  - `en` / `de` blocks translated to clean Saudi Arabic
+  - `Photos[]` sorted by `ordering`, deduplicated, prefixed with `https://ci.encar.com`
 
 ---
 
-## Quick Start & Cloud Deployment
+## Build Direct-API Release APK
 
-See [`SUPABASE_DEPLOYMENT.md`](SUPABASE_DEPLOYMENT.md) and [`.env.example`](.env.example) for step-by-step Supabase migration, Edge Function secret configuration, Google OAuth setup, and `--dart-define` build commands.
+```bash
+cd mobile
+flutter build apk --release --dart-define=ENCAR_API_KEY=<YOUR_ENCAR_API_KEY>
+```
 
 ---
 
-## Engineering Reports
-
-1. [`API_DIAGNOSTIC_REPORT.md`](API_DIAGNOSTIC_REPORT.md)
-2. [`API_INTEGRATION_REPORT.md`](API_INTEGRATION_REPORT.md)
-3. [`GOOGLE_AUTH_SETUP_REPORT.md`](GOOGLE_AUTH_SETUP_REPORT.md)
-4. [`FIREBASE_NOTIFICATIONS_REPORT.md`](FIREBASE_NOTIFICATIONS_REPORT.md)
-5. [`SAUDI_MARKET_CONFIGURATION.md`](SAUDI_MARKET_CONFIGURATION.md)
-6. [`UI_UX_REPORT.md`](UI_UX_REPORT.md)
-7. [`PERFORMANCE_REPORT.md`](PERFORMANCE_REPORT.md)
-8. [`FINAL_QA_REPORT.md`](FINAL_QA_REPORT.md)
-9. [`FINAL_DELIVERY_REPORT.md`](FINAL_DELIVERY_REPORT.md)
+## Verification Status (`v2.1.0+3`)
+- Live `encar-api.com` tests: **`HTTP 200`** on `/count` (`207,074` vehicles), `/cars`, and `/car?id=42893984`.
+- `flutter analyze --no-fatal-infos`: **0 errors, 0 warnings**.
+- `flutter test`: **16/16 passing** (including `EncarMapper` live schema test & offline `FavoritesRepository` persistence test).
+- Security check: **0 plaintext `avg_free_` keys** in any committed repository file.

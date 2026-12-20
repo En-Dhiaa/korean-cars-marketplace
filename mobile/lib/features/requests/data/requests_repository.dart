@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../../../core/error/failures.dart';
-import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../cars/domain/entities/car_entity.dart';
 
 class OrderTimelineEvent extends Equatable {
@@ -31,6 +31,16 @@ class OrderTimelineEvent extends Equatable {
         updatedByName: (m['updated_by_name'] ?? '').toString(),
         createdAt: (m['created_at'] ?? '').toString(),
       );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'stage': stage,
+        'note': note,
+        'document_title': documentTitle,
+        'document_url': documentUrl,
+        'updated_by_name': updatedByName,
+        'created_at': createdAt,
+      };
 
   @override
   List<Object?> get props => [id, stage, note, documentUrl, createdAt];
@@ -77,11 +87,7 @@ class CarOrderEntity extends Equatable {
     this.trackingEvents = const [],
   });
 
-  factory CarOrderEntity.fromSupabase(
-    Map<String, dynamic> j, {
-    List<OrderTimelineEvent> events = const [],
-  }) =>
-      CarOrderEntity(
+  factory CarOrderEntity.fromMap(Map<String, dynamic> j) => CarOrderEntity(
         id: (j['id'] ?? '').toString(),
         externalCarId: (j['external_car_id'] ?? '').toString(),
         provider: (j['provider'] ?? 'EncarApi').toString(),
@@ -99,60 +105,45 @@ class CarOrderEntity extends Equatable {
         statusName: (j['status'] ?? 'new').toString(),
         adminNote: j['admin_note']?.toString(),
         createdAt: (j['created_at'] ?? '').toString(),
-        trackingEvents: events,
+        trackingEvents: (j['tracking_events'] as List? ?? const [])
+            .whereType<Map>()
+            .map((e) => OrderTimelineEvent.fromMap(Map<String, dynamic>.from(e)))
+            .toList(),
       );
 
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'external_car_id': externalCarId,
+        'provider': provider,
+        'car_title': carTitle,
+        'brand': brand,
+        'model': model,
+        'year': year,
+        'price_krw': priceKrw,
+        'price_sar': priceSar,
+        'estimated_landed_sar': estimatedLandedSar,
+        'quoted_price_sar': quotedPriceSar,
+        'thumbnail_url': thumbnailUrl,
+        'delivery_city': deliveryCity,
+        'customer_note': customerNote,
+        'status': statusName,
+        'admin_note': adminNote,
+        'created_at': createdAt,
+        'tracking_events': trackingEvents.map((e) => e.toMap()).toList(),
+      };
+
   @override
-  List<Object?> get props => [
-        id,
-        statusName,
-        adminNote,
-        quotedPriceSar,
-        trackingEvents.length,
-      ];
+  List<Object?> get props => [id, statusName, adminNote, quotedPriceSar, trackingEvents.length];
 }
 
+/// Offline-first local import requests saved directly on the phone (works without Supabase).
 class RequestsRepository {
-  final ApiClient _api;
-  RequestsRepository(this._api);
+  final SecureStorageService _storage;
+  RequestsRepository(this._storage);
 
   Future<(List<CarOrderEntity>, AppFailure?)> myRequests() async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) return (<CarOrderEntity>[], null);
-
-    try {
-      final rows = await _api.client
-          .from('car_requests')
-          .select()
-          .eq('user_id', uid)
-          .order('created_at', ascending: false);
-
-      final ids = rows.map((r) => r['id'].toString()).toList();
-      final eventsByOrder = <String, List<OrderTimelineEvent>>{};
-      if (ids.isNotEmpty) {
-        final evRows = await _api.client
-            .from('order_tracking_events')
-            .select()
-            .inFilter('car_request_id', ids)
-            .order('created_at', ascending: true);
-        for (final ev in evRows) {
-          final oid = ev['car_request_id'].toString();
-          eventsByOrder.putIfAbsent(oid, () => []).add(OrderTimelineEvent.fromMap(ev));
-        }
-      }
-
-      final list = rows
-          .map<CarOrderEntity>(
-            (r) => CarOrderEntity.fromSupabase(
-              r,
-              events: eventsByOrder[r['id'].toString()] ?? const [],
-            ),
-          )
-          .toList();
-      return (list, null);
-    } catch (e) {
-      return (<CarOrderEntity>[], _api.mapError(e));
-    }
+    final rows = _storage.loadOrdersJson();
+    return (rows.map(CarOrderEntity.fromMap).toList(), null);
   }
 
   Future<(CarOrderEntity?, AppFailure?)> createRequest({
@@ -161,49 +152,41 @@ class RequestsRepository {
     String? phone,
     String? city,
   }) async {
-    final uid = _api.isInitialized ? _api.client.auth.currentUser?.id : null;
-    if (uid == null) {
-      return (null, const AppFailure(code: 'UNAUTHORIZED', message: 'Sign in required'));
-    }
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final order = CarOrderEntity(
+      id: 'ord_${DateTime.now().millisecondsSinceEpoch}',
+      externalCarId: car.id,
+      provider: car.provider,
+      carTitle: car.localizedTitle(true),
+      brand: car.brand,
+      model: car.model,
+      year: car.year,
+      priceKrw: car.priceKrw,
+      priceSar: car.priceSar,
+      estimatedLandedSar: car.estimatedLandedSar,
+      thumbnailUrl: car.thumbnailUrl,
+      deliveryCity: (city == null || city.trim().isEmpty) ? 'الرياض' : city.trim(),
+      customerNote: note,
+      statusName: 'new',
+      createdAt: nowIso,
+      trackingEvents: [
+        OrderTimelineEvent(
+          id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
+          stage: 'new',
+          note: (note == null || note.trim().isEmpty)
+              ? 'تم حفظ طلب الاستيراد على الهاتف — أرسله عبر واتساب لتأكيد السعر.'
+              : note.trim(),
+          updatedByName: 'محلياً على الجهاز',
+          createdAt: nowIso,
+        ),
+      ],
+    );
 
-    try {
-      final inserted = await _api.client
-          .from('car_requests')
-          .insert({
-            'user_id': uid,
-            'external_car_id': car.id,
-            'provider': car.provider == 'LocalShowroom' ? 'LocalShowroom' : 'EncarApi',
-            'car_title': car.title,
-            'brand': car.brand,
-            'model': car.model,
-            'year': car.year,
-            'price_krw': car.priceKrw,
-            'price_sar': car.priceSar,
-            'estimated_landed_sar': car.estimatedLandedSar,
-            'listing_url': car.listingUrl,
-            'thumbnail_url': car.thumbnailUrl,
-            'customer_note': note,
-            'customer_phone': phone,
-            'delivery_city': (city == null || city.trim().isEmpty) ? 'الرياض' : city.trim(),
-            'status': 'new',
-          })
-          .select()
-          .single();
-      return (CarOrderEntity.fromSupabase(inserted), null);
-    } catch (e) {
-      return (null, _api.mapError(e));
-    }
+    final rows = _storage.loadOrdersJson();
+    rows.insert(0, order.toMap());
+    await _storage.saveOrdersJson(rows);
+    return (order, null);
   }
 
-  Future<AppFailure?> approveQuote(String requestId, {String note = ''}) async {
-    try {
-      await _api.client.rpc(
-        'approve_order_quote',
-        params: {'p_request_id': requestId, 'p_note': note},
-      );
-      return null;
-    } catch (e) {
-      return _api.mapError(e);
-    }
-  }
+  Future<AppFailure?> approveQuote(String requestId, {String note = ''}) async => null;
 }

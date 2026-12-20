@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/l10n/app_localizations.dart';
-import '../../../settings/presentation/cubit/settings_cubit.dart';
 
 class InfoPage extends StatelessWidget {
   final String type; // privacy | terms | about
@@ -11,38 +9,33 @@ class InfoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final cfg = context.watch<SettingsCubit>().state.publicConfig;
+    final isAr = l10n.isAr;
     String title;
     String body;
 
     if (type == 'privacy') {
       title = l10n.privacyPolicy;
-      body = l10n.isAr ? cfg.privacyPolicyAr : cfg.privacyPolicyEn;
-      if (body.isEmpty) {
-        body = l10n.isAr
-            ? 'تلتزم منصة كوريانا بحماية خصوصية عملائها في المملكة العربية السعودية. نحفظ فقط البيانات الأساسية اللازمة لإدارة حسابك وطلبات استيراد السيارات والمفضلة والمحادثات، ولا نطلب أي صلاحيات غير ضرورية من حساب Google، ولا نشارك بياناتك مع أي طرف ثالث.'
-            : 'Koryana protects customer privacy in the Kingdom of Saudi Arabia. We store only essential account, favorite, chat, and vehicle import order data, request no unnecessary Google permissions, and never sell personal data.';
-      }
+      body = isAr
+          ? 'تعمل منصة كوريانا بالربط المباشر مع مصدر بيانات السيارات الكورية (encar-api.com) دون أي خادم وسيط أو Supabase.\n\n'
+              'المفضلة، قائمة المقارنة، عمليات البحث المحفوظة، سجل البحث، والطلبات تُحفظ محلياً بالكامل داخل هاتفك وتعمل حتى بدون اتصال بالإنترنت.'
+          : 'Koryana connects directly to encar-api.com without Supabase or any middleman server. Favorites, comparisons, saved searches, search history, and requests are stored locally on your device and work offline.';
     } else if (type == 'terms') {
       title = l10n.termsOfUse;
-      body = l10n.isAr ? cfg.termsAr : cfg.termsEn;
-      if (body.isEmpty) {
-        body = l10n.isAr
-            ? 'تُعرض بيانات السيارات الكورية مباشرة من السوق الكوري عبر مزود البيانات المعتمد، وتُحتسب الأسعار بالريال السعودي وفق سعر الصرف المعلن وتقديرات الجمارك وضريبة القيمة المضافة 15% والشحن إلى موانئ المملكة العربية السعودية. التقديرات استرشادية وتُعتمد رسمياً بعرض السعر الصادر من إدارة كوريانا.'
-            : 'Korean vehicle listings are sourced live and converted to Saudi Riyals (SAR) using the published exchange rate and indicative Saudi customs, 15% VAT, and freight rules. Calculator figures are estimates until confirmed by an official Koryana quote.';
-      }
+      body = isAr
+          ? 'الأسعار بالريال السعودي (SAR) محوّلة تلقائياً من الوون الكوري (KRW) وفق سعر الصرف المحدث وتقديرات الجمارك (5%) وضريبة القيمة المضافة السعودية (15%) والشحن البحري، وتُعد استرشادية حتى تأكيد عرض السعر النهائي عبر واتساب.'
+          : 'SAR prices are converted from Korean Won (KRW) using the latest exchange rate plus indicative Saudi customs (5%), VAT (15%), and sea freight rules. Estimates are subject to final WhatsApp confirmation.';
     } else {
       title = l10n.aboutApp;
-      body = l10n.isAr
+      body = isAr
           ? '${l10n.appName} — الإصدار ${AppConfig.appVersion}\n'
-              'منصة متخصصة لاستعراض السيارات الكورية الحية وطلب استيرادها إلى المملكة العربية السعودية 🇸🇦، بالإضافة إلى قسم المعرض السعودي المحلي.\n'
-              'العملة الأساسية: الريال السعودي (SAR).\n'
-              'البنية السحابية: Flutter + Supabase Cloud + Supabase Edge Functions + Firebase FCM.\n'
+              'ربط مباشر مع موقع encar-api.com (بدون Supabase).\n'
+              'المفضلة والبيانات المحفوظة تعمل محلياً على الهاتف حتى بدون إنترنت.\n'
+              'السوق الافتراضي: المملكة العربية السعودية 🇸🇦 (الريال السعودي SAR).\n'
               'معرف التطبيق: ${AppConfig.packageId}'
           : '${l10n.appName} — Version ${AppConfig.appVersion}\n'
-              'Dedicated Korean vehicle marketplace and import platform for the Kingdom of Saudi Arabia 🇸🇦, plus Local Saudi Showroom inventory.\n'
-              'Default Currency: Saudi Riyal (SAR).\n'
-              'Cloud Architecture: Flutter + Supabase Cloud + Edge Functions + Firebase FCM.\n'
+              'Direct integration with encar-api.com (No Supabase).\n'
+              'Offline-first local Favorites and saved data on your phone.\n'
+              'Default Market: Saudi Arabia 🇸🇦 (SAR).\n'
               'Package ID: ${AppConfig.packageId}';
     }
 

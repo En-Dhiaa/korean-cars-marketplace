@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 import '../../../cars/domain/entities/car_entity.dart';
 
 class CompareState extends Equatable {
@@ -11,16 +12,36 @@ class CompareState extends Equatable {
 }
 
 class CompareCubit extends Cubit<CompareState> {
-  CompareCubit() : super(const CompareState());
+  final SecureStorageService? _storage;
 
-  void toggle(CarSummary car) {
-    if (state.contains(car.id)) {
-      emit(CompareState(cars: state.cars.where((c) => c.id != car.id).toList()));
-    } else if (state.cars.length < 4) {
-      emit(CompareState(cars: [...state.cars, car]));
-    }
+  CompareCubit([this._storage]) : super(CompareState(cars: _restore(_storage)));
+
+  static List<CarSummary> _restore(SecureStorageService? s) {
+    if (s == null) return const [];
+    return s.loadCompareJson().map(CarSummary.fromJson).toList();
   }
 
-  void remove(String id) => emit(CompareState(cars: state.cars.where((c) => c.id != id).toList()));
-  void clear() => emit(const CompareState());
+  void toggle(CarSummary car) {
+    List<CarSummary> next;
+    if (state.contains(car.id)) {
+      next = state.cars.where((c) => c.id != car.id).toList();
+    } else if (state.cars.length < 4) {
+      next = [...state.cars, car];
+    } else {
+      return;
+    }
+    emit(CompareState(cars: next));
+    _storage?.saveCompareJson(next.map((c) => c.toJson()).toList());
+  }
+
+  void remove(String id) {
+    final next = state.cars.where((c) => c.id != id).toList();
+    emit(CompareState(cars: next));
+    _storage?.saveCompareJson(next.map((c) => c.toJson()).toList());
+  }
+
+  void clear() {
+    emit(const CompareState());
+    _storage?.saveCompareJson(const []);
+  }
 }

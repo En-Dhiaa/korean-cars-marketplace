@@ -1,4 +1,4 @@
-﻿# Secrets & Environment Files (NEVER commit real secrets)
+# Secrets & Environment Files (NEVER commit real secrets)
 .env
 .env.*
 !.env.example
